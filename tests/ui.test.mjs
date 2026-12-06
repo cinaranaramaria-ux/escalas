@@ -9,11 +9,10 @@ import { diaSemana, hojeISO, somarDias } from '../js/regras.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const PORTA = 5181;
-const BASE = `http://127.0.0.1:${PORTA}`;
 mkdirSync('tests/artifacts', { recursive: true });
 
-const servidor = await iniciarServidor(PORTA);
+const servidor = await iniciarServidor(0); // porta livre escolhida pelo sistema
+const BASE = `http://127.0.0.1:${servidor.address().port}`;
 const navegador = await chromium.launch({ channel: 'chrome', headless: true });
 const externos = [];
 const errosConsole = [];
@@ -41,11 +40,17 @@ async function caso(nome, fn) {
 const hoje = hojeISO();
 const terca = somarDias(hoje, ((2 - diaSemana(hoje)) + 7) % 7 || 7); // próxima terça
 
-await caso('primeiro acesso sem dados mostra os primeiros passos e estados que ensinam', async () => {
+await caso('primeiro acesso: primeiros passos (com opção de ocultar), dicas recolhidas e estados que ensinam', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo=vazio`);
   await p.getByRole('heading', { name: 'Primeiros passos' }).waitFor();
   await p.getByText('0 de 5').waitFor();
+  assert.equal(await p.locator('details.como-funciona').evaluate((d) => d.open), false, 'dicas começam recolhidas');
+  await p.getByRole('button', { name: 'Não mostrar mais', exact: true }).click();
+  assert.equal(await p.getByRole('heading', { name: 'Primeiros passos' }).count(), 0, 'primeiros passos ocultos');
+  await p.reload();
+  await p.getByText('Ainda não há escala para este dia').waitFor();
+  assert.equal(await p.getByRole('heading', { name: 'Primeiros passos' }).count(), 0, 'continua oculto após recarregar');
   await p.goto(`${BASE}/?demo=vazio#/equipe`);
   await p.getByText('Nenhuma pessoa cadastrada').waitFor();
   await p.goto(`${BASE}/?demo=vazio#/configurar/turnos`);

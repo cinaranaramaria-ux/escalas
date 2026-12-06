@@ -66,7 +66,7 @@ export async function tela(raiz, [param]) {
       try {
         linha = await estado.api.rpc('salvar_rascunho', { p_data: data, p_conteudo: conteudo, p_versao: linha?.versao || 0 });
         localStorage.removeItem(CHAVE_BACKUP(data));
-        atualizarEstadoSalvo(`Rascunho salvo às ${hora(linha.atualizado_em || new Date())}. Só vale depois de publicar.`, 'ok');
+        atualizarEstadoSalvo(`Rascunho salvo às ${hora(linha.atualizado_em || new Date())} · ainda não publicado`, 'ok');
         desenharSituacao();
         return true;
       } catch (e) {
@@ -217,7 +217,7 @@ export async function tela(raiz, [param]) {
       botao('Tentar de novo', { class: 'tentar btn-pequeno', hidden: true, aoClicar: (e) => { e.currentTarget.hidden = true; pendente = true; salvarAgora(); } }),
       botao(linha?.publicada ? 'Descartar alterações' : 'Excluir rascunho', { tipo: 'fantasma', aoClicar: descartar }),
       botao('Publicar', { tipo: 'primario', icone: 'ok', class: 'publicar', aoClicar: publicar }));
-    atualizarEstadoSalvo(estadoSalvo || (linha?.rascunho ? `Rascunho salvo às ${hora(linha.atualizado_em)}. Só vale depois de publicar.` : 'Editando. As mudanças são salvas automaticamente.'));
+    atualizarEstadoSalvo(estadoSalvo || (linha?.rascunho ? `Rascunho salvo às ${hora(linha.atualizado_em)} · ainda não publicado` : 'Editando. As mudanças são salvas automaticamente.'));
   }
 
   function desenharPublicada() {
@@ -235,11 +235,16 @@ export async function tela(raiz, [param]) {
     const passos = primeirosPassos(estado);
     const feitos = passos.filter((p) => p.feito).length;
     if (feitos === passos.length) return null;
+    const ocultar = () => {
+      localStorage.setItem('escalas.passos.ocultar', '1');
+      cartao.remove();
+      notificar('Primeiros passos ocultos. Para ver de novo, abra Ajuda → Rever orientações.', { tipo: 'info' });
+    };
     const cartao = h('section', { class: 'cartao' },
       h('header', { class: 'cartao-topo' },
         h('h2', null, 'Primeiros passos'),
         h('span', { class: 'contagem' }, `${feitos} de ${passos.length}`),
-        botaoIcone('fechar', 'Ocultar primeiros passos', () => { localStorage.setItem('escalas.passos.ocultar', '1'); cartao.remove(); }, { class: 'pequeno' })),
+        botaoIcone('fechar', 'Não mostrar mais os primeiros passos', ocultar, { class: 'pequeno' })),
       h('div', { class: 'cartao-corpo pilha' },
         h('div', { class: 'barra-progresso', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': passos.length, 'aria-valuenow': feitos },
           h('div', { style: { width: `${(feitos / passos.length) * 100}%` } })),
@@ -247,7 +252,9 @@ export async function tela(raiz, [param]) {
           h('span', { class: 'marcador', 'aria-hidden': 'true' }, p.feito ? '✓' : String(i + 1)),
           h('span', null, h('span', { class: 'titulo-passo' }, p.titulo), h('small', null, p.texto)),
           h('span', { class: 'sr' }, p.feito ? '(concluído)' : '(pendente)'),
-          icone('direita')))))));
+          icone('direita'))))),
+        h('div', { class: 'linha', style: { justifyContent: 'flex-end' } },
+          botao('Não mostrar mais', { tipo: 'fantasma', class: 'btn-pequeno', aoClicar: ocultar }))));
     return cartao;
   }
 

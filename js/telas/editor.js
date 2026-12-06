@@ -192,7 +192,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
         h('td', null, editavel ? chipPessoa(l, local) : l.nome),
         g.colunas.map((col) => h('td', null, editavel
           ? h('input', {
-            type: 'text', value: l.valores?.[col] || '', 'aria-label': `${col} de ${l.nome}`, maxlength: 40,
+            type: 'text', value: l.valores?.[col] || '', 'aria-label': `${col} de ${l.nome}`, placeholder: col, maxlength: 40,
             oninput: (e) => {
               const novo = structuredClone(atual);
               const linha = novo.grupos.find((x) => x.id === g.id).linhas.find((x) => x.id === l.id);

@@ -40,7 +40,8 @@ export async function tela(raiz, [param]) {
     const item = (cor, texto) => h('span', null, h('i', { style: { background: `var(${cor})` } }), texto);
     limpar(legenda, pessoaId
       ? [item('--folga', 'Folga'), item('--ferias', 'Férias, licença ou atestado'), item('--alerta', 'Escala salva diferente da regra')]
-      : [item('--ok', 'Publicada'), item('--alerta', 'Rascunho'), item('--borda-forte', 'Sem escala')]);
+      : [item('--ok', 'Publicada'), item('--alerta', 'Rascunho'), item('--borda-forte', 'Sem escala'),
+        h('span', null, h('b', { class: 'cal-curto-legenda' }, '3'), 'Pessoas de folga no dia')]);
   }
 
   function conteudoDoDia(linha) { return linha?.publicada || linha?.rascunho || null; }
@@ -64,8 +65,10 @@ export async function tela(raiz, [param]) {
   function celulaEquipe(data, linha) {
     const conteudo = conteudoDoDia(linha);
     const folgas = conteudo ? conteudo.folgas.length : gerarDia(data, ctx()).folgas.length;
-    const texto = folgas ? `${folgas} de folga${conteudo ? '' : ' (prev.)'}` : '';
-    return { marcas: [texto ? h('span', { class: 'cal-info' }, texto) : null], rotulo: linha?.rascunho ? 'rascunho' : linha?.publicada ? 'publicada' : 'sem escala' };
+    const texto = folgas ? `${folgas} de folga${conteudo ? '' : ' (previsto)'}` : '';
+    return {
+      marcas: [folgas ? h('span', { class: 'cal-info', title: texto },
+        h('span', { class: 'cal-longo' }, texto), h('span', { class: 'cal-curto', 'aria-hidden': 'true' }, String(folgas))) : null], rotulo: linha?.rascunho ? 'rascunho' : linha?.publicada ? 'publicada' : 'sem escala' };
   }
 
   function desenharGrade() {

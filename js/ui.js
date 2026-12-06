@@ -75,13 +75,13 @@ export function icone(nome, rotulo) {
 }
 
 // ───────────── Botões e campos ─────────────
-export function botao(texto, { tipo = 'secundario', icone: ic, aoClicar, ...resto } = {}) {
-  return h('button', { type: 'button', class: ['btn', `btn-${tipo}`, resto.class], onclick: aoClicar, ...resto, },
+export function botao(texto, { tipo = 'secundario', icone: ic, aoClicar, class: classe, ...resto } = {}) {
+  return h('button', { type: 'button', onclick: aoClicar, ...resto, class: ['btn', `btn-${tipo}`, classe] },
     ic ? icone(ic) : null, texto ? h('span', null, texto) : null);
 }
 
-export function botaoIcone(nomeIcone, rotulo, aoClicar, extra = {}) {
-  return h('button', { type: 'button', class: ['btn-icone', extra.class], 'aria-label': rotulo, title: rotulo, onclick: aoClicar, ...extra },
+export function botaoIcone(nomeIcone, rotulo, aoClicar, { class: classe, ...extra } = {}) {
+  return h('button', { type: 'button', 'aria-label': rotulo, title: rotulo, onclick: aoClicar, ...extra, class: ['btn-icone', classe] },
     icone(nomeIcone));
 }
 
@@ -136,11 +136,11 @@ export function vazio({ icone: ic = 'info', titulo, texto, acao }) {
 
 /** Caixa "Como funciona" recolhível, aberta na primeira visita a cada tela. */
 export function comoFunciona(chave, titulo, ...conteudo) {
-  const lida = localStorage.getItem(`escalas.ajuda.${chave}`) === '1';
-  const det = h('details', { class: 'como-funciona', open: !lida },
+  const det = h('details', { class: 'como-funciona', open: localStorage.getItem(`escalas.ajuda.${chave}`) === 'aberta' },
     h('summary', null, icone('ajuda'), h('span', null, titulo)),
     h('div', { class: 'como-funciona-corpo' }, ...conteudo));
-  det.addEventListener('toggle', () => { if (!det.open) localStorage.setItem(`escalas.ajuda.${chave}`, '1'); });
+  // Começa recolhida; lembra se o usuário preferir deixar aberta.
+  det.addEventListener('toggle', () => localStorage.setItem(`escalas.ajuda.${chave}`, det.open ? 'aberta' : 'fechada'));
   return det;
 }
 
@@ -181,12 +181,12 @@ export function dialogo({ titulo, descricao, corpo, acoes = [{ texto: 'Fechar', 
         fechar(a.valor);
       },
     }));
-    dlg.append(
+    dlg.append(...[
       h('header', { class: 'dialogo-topo' },
         h('h2', { id: idTitulo }, titulo),
         botaoIcone('fechar', 'Fechar', () => fechar(null))),
       h('div', { class: 'dialogo-corpo' }, descricao ? h('p', { class: 'dialogo-descricao' }, descricao) : null, corpo || null),
-      botoes.length ? h('footer', { class: 'dialogo-acoes' }, botoes) : null);
+      botoes.length ? h('footer', { class: 'dialogo-acoes' }, botoes) : null].filter(Boolean));
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); fechar(null); });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) fechar(null); });
     document.body.append(dlg);

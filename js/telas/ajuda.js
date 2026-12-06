@@ -60,10 +60,16 @@ export async function tela(raiz) {
       h('section', { class: 'cartao' },
         h('header', { class: 'cartao-topo' }, h('h2', null, 'Rever orientações')),
         h('div', { class: 'cartao-corpo linha' },
-          botao('Mostrar explicações das telas', {
+          botao('Mostrar primeiros passos de novo', {
             icone: 'voltar', aoClicar: () => {
-              Object.keys(localStorage).filter((k) => k.startsWith('escalas.ajuda.') || k === 'escalas.passos.ocultar').forEach((k) => localStorage.removeItem(k));
-              notificar('As caixas "Como funciona" e os primeiros passos voltarão a aparecer.');
+              localStorage.removeItem('escalas.passos.ocultar');
+              notificar('Os primeiros passos voltarão a aparecer na Escala do dia enquanto houver etapas pendentes.');
+            },
+          }),
+          botao('Abrir todas as dicas', {
+            icone: 'ajuda', aoClicar: () => {
+              ['dia', 'calendario', 'equipe', 'turnos', 'padrao', 'turmas', 'grupos', 'feriados', 'usuarios'].forEach((k) => localStorage.setItem(`escalas.ajuda.${k}`, 'aberta'));
+              notificar('As caixas "Como funciona" de cada tela vão aparecer abertas.');
             },
           }),
           modoDemo() ? null : botao('Experimentar a demonstração', {

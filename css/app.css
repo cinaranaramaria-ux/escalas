@@ -458,3 +458,39 @@ button.item-lista:hover { background: var(--superficie-2); }
 .area-impressao { display: none; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ───────────── Ajustes de alinhamento (celular) ───────────── */
+.item-lista .titulo-item, .item-lista .detalhe-item { display: block; }
+.item-lista .titulo-item { overflow-wrap: anywhere; }
+.cal-curto { display: none; }
+@media (max-width: 699px) {
+  .cal-longo { display: none; }
+  .cal-curto { display: inline-block; font-size: .66rem; font-weight: 700; color: var(--folga); background: var(--folga-suave); border-radius: 6px; padding: 0 4px; white-space: nowrap; }
+  .cal-dia { padding: 4px; min-height: 58px; }
+  .cal-estado { top: 6px; right: 5px; width: 8px; height: 8px; }
+  .cal-num { width: 24px; height: 24px; font-size: .85rem; }
+}
+@media (max-width: 599px) {
+  .dialogo { inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%; }
+  .notificacoes { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+  .pagina-acoes .btn-primario { width: 100%; }
+  .pagina-acoes { width: 100%; }
+  .seletor-data { width: 100%; }
+  .seletor-data .data-texto { flex: 1; text-align: center; }
+  .seletor-data .situacao-dia { justify-content: center; }
+  .barra-acoes .estado-salvo { flex-basis: 100%; }
+  .barra-acoes .btn { flex: 1; }
+  .barra-acoes .btn-fantasma { flex: 0 1 auto; }
+  /* Blocos com colunas viram cartões empilhados */
+  .tabela-grupo thead { display: none; }
+  .tabela-grupo, .tabela-grupo tbody { display: block; }
+  .tabela-grupo tr { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px 0; border-top: 1px solid var(--borda); }
+  .tabela-grupo tr:first-child { border-top: 0; }
+  .tabela-grupo td { display: block; border: 0; padding: 0; }
+  .tabela-grupo td:first-child { grid-column: 1 / -1; }
+  .tabela-grupo td:not(:first-child):not(.acoes-linha) { grid-column: 1; }
+  .tabela-grupo td.acoes-linha { grid-column: 2; grid-row: 2; align-self: center; }
+  .tabela-grupo td.vazio-bloco { grid-column: 1 / -1; }
+}
+.cal-curto-legenda { font-size: .7rem; color: var(--folga); background: var(--folga-suave); border-radius: 6px; padding: 0 5px; }
+@media (min-width: 700px) { .cal-curto-legenda, .cal-curto-legenda + * { } .legenda span:has(.cal-curto-legenda) { display: none; } }
