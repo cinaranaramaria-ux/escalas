@@ -7,3 +7,8 @@
 ## 2026-12-05 — Publicação
 - Ligada ao Supabase real (migrações 001–003) e publicada no GitHub Pages.
 - Tratamento dos links de e-mail: confirmação, redefinição de senha e link expirado.
+
+## 2026-12-05 — Preparação da migração
+- `scripts/migracao/`: consulta de export (somente leitura) para o projeto antigo, conversor Node sem dependências que gera o SQL de INSERTs para a v2, e mapeamento com decisões a confirmar.
+- Prévia de conferência (`--previa`): HTML local com as folgas de cada pessoa nas próximas semanas, agrupadas por turma (domingo de folga, folga mantida, afastamentos).
+- Validação: 11 testes com dados fictícios (`tests/migracao.test.mjs`). Nada executado em banco real.

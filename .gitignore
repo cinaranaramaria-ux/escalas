@@ -5,3 +5,7 @@ tests/artifacts/
 *.log
 .DS_Store
 Thumbs.db
+# Migração: export e SQL gerado têm dados pessoais
+/export-antigo*.json
+/migracao*.sql
+/previa*.html

@@ -22,5 +22,11 @@ Chrome headless (Playwright 1.62.1 do runtime local, canal `chrome`). Bloqueia q
 
 Em outra máquina: `npm install` (instala só o Playwright) e `npm test`. Essa instalação não foi executada aqui.
 
+## Migração da versão antiga (executado em 2026-12-05)
+```powershell
+node --test tests/migracao.test.mjs
+```
+11 testes do conversor `scripts/migracao/converter.mjs` e da prévia `scripts/migracao/previa.mjs` com `tests/migracao/export-ficticio.json` (dados inventados): SQL conferido contra o esquema de `001_inicial.sql`, restrições, folgas resultantes via `js/regras.js`, avisos, prévia e linha de comando. Uso e mapeamento em `scripts/migracao/README.md`.
+
 ## Não testado
-SQL de `supabase/migrations/001_inicial.sql` ainda não foi executado em um Postgres/Supabase real; o mesmo vale para `criarApiSupabase` contra o servidor real.
+As migrações 001–003 foram executadas no Supabase real e o login funcionou; cadastro, geração e publicação ainda não foram exercitados no servidor real. O SQL gerado pelo conversor de migração não foi executado em Postgres.

@@ -1,0 +1,360 @@
+{
+  "formato": "escalas-antigo/1",
+  "exportado_em": "2026-12-05T10:00:00+00:00",
+  "funcionarios": [
+    {
+      "id": "f1",
+      "nome": "Ana Teste",
+      "cor": "#ff0000",
+      "alerta": "{\"geral\":true}",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[{\"tipo\":\"fixa\",\"dia\":\"6\"}]",
+      "ciclo_dias": "",
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f2",
+      "nome": "Bruno Exemplo",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[{\"tipo\":\"ciclo\",\"dia\":\"0\",\"intervalo\":21,\"dataBase\":\"2026-06-14\"}]",
+      "ciclo_dias": "21",
+      "ciclo_data_base": "2026-06-14",
+      "folgas_extras": null,
+      "data_limite": null,
+      "json_excecoes": null
+    },
+    {
+      "id": "f3",
+      "nome": "Carla D'Ávila",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "3",
+      "ciclo_dias": "14",
+      "ciclo_data_base": "2026-01-04T00:00:00",
+      "folgas_extras": "undefined",
+      "data_limite": null,
+      "json_excecoes": "undefined"
+    },
+    {
+      "id": "f4",
+      "nome": "Davi Modelo",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[{\"tipo\":\"ciclo\",\"dia\":\"0\",\"intervalo\":21,\"dataBase\":\"2026-11-01\"},{\"tipo\":\"ciclo\",\"dia\":\"0\",\"intervalo\":28,\"dataBase\":\"2026-11-08\"},{\"tipo\":\"ciclo\",\"dia\":\"1\",\"intervalo\":21,\"dataBase\":\"2026-11-01\"}]",
+      "ciclo_dias": "21",
+      "ciclo_data_base": "2026-11-01",
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f5",
+      "nome": "Eva Fictícia",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[]",
+      "ciclo_dias": "",
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f6",
+      "nome": "Fábio Demo",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[{\"tipo\":\"fixa\",\"dia\":\"2\"},{\"tipo\":\"fixa\",\"dia\":\"5\"}]",
+      "ciclo_dias": "",
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f7",
+      "nome": "Gil Amostra",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": null,
+      "ciclo_dias": null,
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f8",
+      "nome": "Helena Simulada",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": "2026-07-01",
+      "ferias_fim": "2026-07-15",
+      "folga_fixa": "[]",
+      "ciclo_dias": "",
+      "ciclo_data_base": null,
+      "folgas_extras": "[\"2026-08-10\",{\"data\":\"2026-12-26\",\"desc\":\"Banco de horas\",\"feriadoRef\":\"2026-12-25\"},{\"data\":\"2026-11-27\",\"desc\":\"Folga Extra\",\"feriadoRef\":\"2026-10-12\"}]",
+      "data_limite": "2027-03-31",
+      "json_excecoes": "[{\"ini\":\"2026-08-03\",\"fim\":\"2026-08-04\",\"motivo\":\"Atestado médico\"},{\"ini\":\"2026-09-01\",\"fim\":\"2026-09-30\",\"motivo\":\"Licença maternidade\"},{\"ini\":\"2026-10-05\",\"fim\":\"2026-10-05\",\"motivo\":\"Curso externo\"}]"
+    },
+    {
+      "id": "f9",
+      "nome": "Ivo Teste",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": "2026-05-01",
+      "ferias_fim": null,
+      "folga_fixa": "",
+      "ciclo_dias": "",
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f10",
+      "nome": "ana teste",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[]",
+      "ciclo_dias": "",
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    }
+  ],
+  "config_normal": {
+    "id": "global",
+    "modo_limite": "dia",
+    "max_folgantes": 1,
+    "trava_estrita": "sim",
+    "cor_primaria": "#00b050",
+    "cor_secundaria": "#ffc000",
+    "cor_alerta": "#c00000",
+    "cfg_excecoes_padrao": [
+      {
+        "nomes": "Carla D'Ávila",
+        "ent": "07:00",
+        "int": "",
+        "sai": "16:20"
+      }
+    ],
+    "updated_at": "2026-11-30T12:00:00+00:00",
+    "cfg_turnos": [
+      {
+        "id": "t_06",
+        "legacyKey": "turno_06h",
+        "nome": "Turno 06:00H",
+        "ent": "06:00",
+        "int": "11:00/13:00",
+        "sai": "15:20",
+        "periodo": "manha",
+        "defaultPessoas": "Ana Teste, Carla D'Ávila, Pessoa Inexistente"
+      },
+      {
+        "id": "t_12",
+        "legacyKey": "turno_12h40",
+        "nome": "Turno 12:40H",
+        "ent": "12:40",
+        "int": "15:00/17:00",
+        "sai": "22:00",
+        "periodo": "tarde_noite",
+        "defaultPessoas": "Davi Modelo"
+      },
+      {
+        "id": "t_x",
+        "nome": "Sem horário",
+        "ent": "",
+        "sai": "",
+        "periodo": "",
+        "defaultPessoas": ""
+      }
+    ],
+    "cfg_fiscais_padrao": [
+      {
+        "nome": "Helena Simulada",
+        "ent": "07:00",
+        "int": "12:00/13:00",
+        "sai": "15:20",
+        "periodo": "manha"
+      },
+      {
+        "nome": "Davi Modelo",
+        "ent": "13:40",
+        "int": "",
+        "sai": "22:00",
+        "periodo": "tarde_noite"
+      }
+    ],
+    "cfg_tabelas_extras": [
+      {
+        "id": "tbl_jovem",
+        "titulo": "JOVEM APRENDIZ",
+        "colunas": [
+          "NOME",
+          "ENTRADA",
+          "DIAS TRABALHADOS",
+          "SAÍDA"
+        ],
+        "contarLimite": "sim",
+        "regraEscala": "propria",
+        "defaultRows": [
+          {
+            "NOME": "Ivo Teste",
+            "ENTRADA": "09:00",
+            "DIAS TRABALHADOS": "SEG A SEX",
+            "SAÍDA": "15:00"
+          }
+        ]
+      },
+      {
+        "id": "tbl_app",
+        "titulo": "ESCALA APP",
+        "colunas": [
+          "NOME",
+          "HR",
+          "INT.",
+          "SAÍDA"
+        ],
+        "contarLimite": "sim",
+        "defaultRows": []
+      }
+    ],
+    "cfg_alertas": "{\"folgaFixa\":true,\"feriados\":[{\"data\":\"2026-12-25\",\"nome\":\"Natal\"},{\"data\":\"2026-11-15\",\"nome\":\"Proclamação da República\"}]}"
+  },
+  "config_5x2": {
+    "id": "global",
+    "modo_limite": "dia",
+    "max_folgantes": 1,
+    "trava_estrita": "sim",
+    "cor_primaria": "#00b050",
+    "cor_secundaria": "#ffc000",
+    "cor_alerta": "#c00000",
+    "cfg_excecoes_padrao": [],
+    "updated_at": "2026-11-30T12:00:00+00:00",
+    "cfg_turnos": [
+      {
+        "id": "t_07",
+        "nome": "Turno 07:00H",
+        "ent": "07:00",
+        "int": "",
+        "sai": "15:20",
+        "periodo": "manha",
+        "defaultPessoas": "Bruno Exemplo"
+      }
+    ],
+    "cfg_fiscais_padrao": [],
+    "cfg_tabelas_extras": [],
+    "cfg_alertas": {
+      "feriados": [
+        {
+          "data": "2026-12-25",
+          "nome": "Natal"
+        },
+        {
+          "data": "2026-11-20",
+          "nome": "Consciência Negra"
+        },
+        {
+          "data": "2026-11-15",
+          "nome": "Outro nome"
+        }
+      ],
+      "turmas5x2": [
+        {
+          "inicio": "2026-06-07",
+          "turmas": [
+            {
+              "id": "a",
+              "nome": "Turma A",
+              "dias": [
+                2,
+                4
+              ],
+              "membros": [
+                "f1",
+                "f5",
+                "f99"
+              ],
+              "referencias": {
+                "f1": "2026-11-01"
+              }
+            },
+            {
+              "id": "b",
+              "nome": "Turma B",
+              "dias": [
+                3,
+                5
+              ],
+              "diaMantido": 5,
+              "membros": [
+                "f2",
+                "f6"
+              ],
+              "usarFixasCadastro": [
+                "f6"
+              ]
+            }
+          ]
+        },
+        {
+          "inicio": "2026-12-06",
+          "turmas": [
+            {
+              "id": "a",
+              "nome": "Turma A",
+              "dias": [
+                2,
+                4
+              ],
+              "diaMantido": 2,
+              "membros": [
+                "f5",
+                "f7"
+              ],
+              "referencias": {
+                "f5": "2026-12-06"
+              },
+              "folgasFixasDomSeg": [
+                "f7"
+              ]
+            },
+            {
+              "id": "b",
+              "nome": "Turma B",
+              "dias": [
+                3,
+                5
+              ],
+              "diaMantido": 5,
+              "membros": [
+                "f2"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
