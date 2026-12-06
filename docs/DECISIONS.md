@@ -26,3 +26,8 @@
 - Data: 2026-12-05. Situação: adotada.
 - Decisão: gatilho cria o perfil; o primeiro vira `admin`, os seguintes `pendente` (sem acesso a dados) até liberação.
 - Consequência: criar a conta do responsável antes de divulgar o endereço.
+
+## D007 — Dois modelos de impressão, Clássico como padrão
+- Data: 2026-12-05. Situação: adotada (pedido do usuário: a usuária prefere a folha antiga).
+- Decisão: manter o modelo novo e acrescentar o Clássico, idêntico à folha antiga; escolha no diálogo de imprimir, lembrada por aparelho.
+- Alternativas: só o modelo antigo (perderia a opção enxuta); configuração global no banco (exigiria tabela nova para uma preferência pessoal).

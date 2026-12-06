@@ -18,7 +18,7 @@ node --test tests/regras.test.mjs
 $env:NODE_PATH='C:\Users\vhera\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
 node tests/ui.test.mjs
 ```
-Chrome headless (Playwright 1.62.1 do runtime local, canal `chrome`). Bloqueia qualquer requisição que não seja do servidor local e falha se houver erro no console. Cobre: primeiros passos, gerar/explicar folga/publicar, PDF A4 de duas folhas, mover sem duplicar, conflito de edição, queda de rede com cópia no aparelho, cadastro com prévia da regra, papel de leitura e ausência de rolagem horizontal em 360/390/768/1280 px. Gera `tests/artifacts/` (ignorado pelo Git).
+Chrome headless (Playwright 1.62.1 do runtime local, canal `chrome`). Bloqueia qualquer requisição que não seja do servidor local e falha se houver erro no console. Cobre: primeiros passos, gerar/explicar folga/publicar, impressão nos modelos Clássico e Novo (estrutura, cores, contagens e PDF A4 de duas folhas), mover sem duplicar, conflito de edição, queda de rede com cópia no aparelho, cadastro com prévia da regra, papel de leitura e ausência de rolagem horizontal em 360/390/768/1280 px. Gera `tests/artifacts/` (ignorado pelo Git).
 
 Em outra máquina: `npm install` (instala só o Playwright) e `npm test`. Essa instalação não foi executada aqui.
 

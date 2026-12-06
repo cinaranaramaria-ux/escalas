@@ -1,5 +1,6 @@
 // Monta a versão impressa (A4) de uma escala publicada e abre a impressão do navegador.
-import { dataPorExtenso } from './regras.js';
+// Dois modelos: "Clássico" (igual à folha da versão antiga) e "Novo" (mais enxuto).
+import { dataPorExtenso, diaSemana } from './regras.js';
 import { h, limpar } from './ui.js';
 
 export const TAMANHOS = {
@@ -7,10 +8,18 @@ export const TAMANHOS = {
   normal: { nome: 'Normal', dica: 'Equilíbrio entre leitura e espaço.' },
   amplo: { nome: 'Amplo', dica: 'Letra maior e mais espaço. Bom para mural.' },
 };
+export const MODELOS = {
+  classico: { nome: 'Clássico', dica: 'Igual à versão antiga: verde e amarelo, entrada, intervalo e saída de cada pessoa, quadro de caixas, fiscais e folgas.' },
+  novo: { nome: 'Novo', dica: 'Mais enxuto: uma linha por turno com a equipe e as folgas numa linha só.' },
+};
 const CHAVE = 'escalas.impressao.tamanho';
+const CHAVE_MODELO = 'escalas.impressao.modelo';
 export const tamanhoSalvo = () => (TAMANHOS[localStorage.getItem(CHAVE)] ? localStorage.getItem(CHAVE) : 'normal');
 export const salvarTamanho = (t) => localStorage.setItem(CHAVE, t);
+export const modeloSalvo = () => (MODELOS[localStorage.getItem(CHAVE_MODELO)] ? localStorage.getItem(CHAVE_MODELO) : 'classico');
+export const salvarModelo = (m) => localStorage.setItem(CHAVE_MODELO, m);
 
+// ───────────── Modelo novo ─────────────
 const nomesTurno = (t) => t.pessoas.map((p) => (p.nota ? `${p.nome} (${p.nota})` : p.nome)).join(' · ') || '—';
 
 function tabelaGrupo(g) {
@@ -22,11 +31,10 @@ function tabelaGrupo(g) {
       : h('tr', null, h('td', { colspan: g.colunas.length + 1 }, '—'))));
 }
 
-export function montarImpressao(conteudo, tamanho = tamanhoSalvo()) {
-  const area = document.getElementById('impressao');
+function folhasNovo(conteudo) {
   const pag1 = conteudo.grupos.filter((g) => g.pagina === 1);
   const pag2 = conteudo.grupos.filter((g) => g.pagina !== 1);
-  limpar(area,
+  return [
     h('section', { class: 'imp-folha' },
       h('header', { class: 'imp-topo' },
         h('h1', null, `Escala — ${dataPorExtenso(conteudo.data)} de ${conteudo.data.slice(0, 4)}`),
@@ -42,12 +50,130 @@ export function montarImpressao(conteudo, tamanho = tamanhoSalvo()) {
       conteudo.observacoes ? h('div', { class: 'imp-bloco imp-obs' }, h('strong', null, 'Observações: '), conteudo.observacoes) : null),
     pag2.length ? h('section', { class: 'imp-folha imp-quebra' },
       h('header', { class: 'imp-topo' }, h('h1', null, `Escala — ${dataPorExtenso(conteudo.data)} (continuação)`)),
-      h('div', { class: 'imp-lado-a-lado' }, pag2.map(tabelaGrupo))) : null);
-  area.className = `area-impressao imp-${tamanho}`;
+      h('div', { class: 'imp-lado-a-lado' }, pag2.map(tabelaGrupo))) : null,
+  ];
+}
+
+// ───────────── Modelo clássico (cópia da folha antiga) ─────────────
+const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+const maiusc = (s) => String(s || '').toLocaleUpperCase('pt-BR');
+
+/** Lê na nota da pessoa um horário diferente do turno ("10:00 – 16:00 · int. 13:00", "entra 09:00", "sai 15:00"). */
+export function horarioDaNota(nota) {
+  const r = {};
+  const resto = [];
+  for (const p of String(nota || '').split('·').map((s) => s.trim()).filter(Boolean)) {
+    let m;
+    if ((m = p.match(/^(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})$/))) { r.entrada = m[1]; r.saida = m[2]; }
+    else if ((m = p.match(/^int(?:ervalo|\.)?\s+(.+)$/i))) r.intervalo = m[1];
+    else if ((m = p.match(/^entra(?:da)?\s+(\d{1,2}:\d{2})$/i))) r.entrada = m[1];
+    else if ((m = p.match(/^sa(?:i|ída|ida)\s+(\d{1,2}:\d{2})$/i))) r.saida = m[1];
+    else resto.push(p);
+  }
+  return { ...r, resto: resto.join(' · ') };
+}
+
+/** Separa "07:00 – 15:20" em entrada e saída. */
+function separarHorario(texto) {
+  const horas = String(texto || '').match(/\d{1,2}:\d{2}/g) || [];
+  return { entrada: horas[0] || '', saida: horas[1] || '' };
+}
+
+const pessoaLinha = ({ nome, nota, cor, entrada, intervalo, saida }) => h('tr', { style: cor ? { color: cor } : null },
+  h('td', null, h('strong', null, maiusc(nome)), nota ? ` (${maiusc(nota)})` : null),
+  h('td', null, entrada || ''), h('td', null, intervalo || ''), h('td', null, saida || ''));
+
+const tabelaPessoas = (titulo, linhas, classe) => h('section', { class: classe },
+  h('table', { class: 'extbl' },
+    h('colgroup', null, ['44%', '14%', '27%', '15%'].map((w) => h('col', { style: { width: w } }))),
+    h('thead', null,
+      h('tr', null, h('th', { colspan: 4, class: 'exhdr' }, maiusc(titulo))),
+      h('tr', null, ['COLABORADORES', 'ENTRADA', 'INTERVALO', 'SAÍDA'].map((c) => h('th', { class: 'exsub' }, c)))),
+    h('tbody', null, linhas.map(pessoaLinha))));
+
+const colunaDe = (g, re) => g.colunas.find((c) => re.test(c));
+
+/** Grupo com horários (ex.: Fiscais) vira tabela de pessoas; os demais, tabela livre. */
+function pessoasDoGrupo(g) {
+  const cHorario = colunaDe(g, /hor[aá]rio/i);
+  const cEntrada = colunaDe(g, /entrada/i);
+  const cSaida = colunaDe(g, /sa[ií]da/i);
+  const cIntervalo = colunaDe(g, /intervalo/i);
+  if (!cHorario && !cEntrada && !cSaida) return null;
+  return g.linhas.map((l) => {
+    const v = l.valores || {};
+    const sep = separarHorario(v[cHorario]);
+    return { id: l.id, nome: l.nome, entrada: v[cEntrada] || sep.entrada, saida: v[cSaida] || sep.saida, intervalo: v[cIntervalo] || '' };
+  });
+}
+
+const tabelaLivre = (g) => h('div', { class: 'sheet-extra' },
+  h('table', { class: 'extbl' },
+    h('thead', null,
+      h('tr', null, h('th', { colspan: g.colunas.length + 1, class: 'exhdr' }, maiusc(g.nome))),
+      h('tr', null, h('th', { class: 'exsub' }, 'NOME'), g.colunas.map((c) => h('th', { class: 'exsub' }, maiusc(c))))),
+    h('tbody', null, g.linhas.map((l) => h('tr', null,
+      h('td', null, maiusc(l.nome)), g.colunas.map((c) => h('td', null, maiusc(l.valores?.[c]) || '-')))))));
+
+// Mesma regra da versão antiga para fiscais sem período: entrada antes das 11h é manhã.
+const deManha = (entrada) => Number.parseInt(entrada, 10) < 11;
+
+function folhasClassico(conteudo, cores) {
+  const cor = (id) => cores.get(id) || '';
+  let cxManha = 0; let cxTarde = 0;
+  const turnos = conteudo.turnos.filter((t) => t.pessoas.length).map((t) => {
+    if (t.periodo === 'manha') cxManha += t.pessoas.length; else cxTarde += t.pessoas.length;
+    return tabelaPessoas(t.nome, t.pessoas.map((p) => {
+      const n = horarioDaNota(p.nota);
+      return { nome: p.nome, nota: n.resto, cor: cor(p.id), entrada: n.entrada || t.entrada, intervalo: n.intervalo || t.intervalo, saida: n.saida || t.saida };
+    }), 'shift-block');
+  });
+
+  let fsManha = 0; let fsTarde = 0;
+  const blocos1 = conteudo.grupos.filter((g) => g.pagina === 1 && g.linhas.length).map((g) => {
+    const pessoas = pessoasDoGrupo(g);
+    if (!pessoas) return tabelaLivre(g);
+    if (/fisca/i.test(g.nome)) pessoas.forEach((p) => { if (deManha(p.entrada)) fsManha += 1; else fsTarde += 1; });
+    return tabelaPessoas(g.nome, pessoas.map((p) => ({ ...p, cor: cor(p.id) })), 'sheet-fiscais');
+  });
+
+  const nomesFolga = [...new Set(conteudo.folgas.map((f) => maiusc(f.nome)))];
+  const quadro = (titulo, linhas) => h('tbody', { class: 'sheet-aside-block' },
+    h('tr', null, h('th', { class: 'exhdr' }, titulo)),
+    h('tr', null, h('td', null, linhas.flatMap((l, i) => (i ? [h('br'), l] : [l])))));
+
+  const extras = conteudo.grupos.filter((g) => g.pagina !== 1 && g.linhas.length);
+  const d = conteudo.data;
+  return [
+    h('div', { class: 'sheet-page sheet-page-main' },
+      h('div', { class: 'sheet-heading' },
+        `ESCALA DE TRABALHO — ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} (${maiusc(DIAS[diaSemana(d)])})`,
+        conteudo.feriado ? ` — FERIADO: ${maiusc(conteudo.feriado.nome)}` : null),
+      h('div', { class: 'sheet-layout' },
+        h('div', { class: 'sheet-main' }, turnos, blocos1),
+        h('table', { class: 'extbl sheet-aside' },
+          quadro('QUANTIDADE DE CAIXAS', [`${cxManha} PELA MANHÃ`, `${cxTarde} PELA TARDE/NOITE`]),
+          quadro('QUANTIDADE DE FISCAIS', [`${fsManha} PELA MANHÃ`, `${fsTarde} PELA TARDE/NOITE`]),
+          quadro('FOLGAS', nomesFolga.length ? nomesFolga : ['-']))),
+      conteudo.observacoes ? h('div', { class: 'sheet-observacoes' }, h('strong', null, 'OBSERVAÇÕES:'), ` ${conteudo.observacoes}`) : null),
+    extras.length ? h('div', { class: 'sheet-page sheet-page-extras' }, h('div', { class: 'sheet-extras' }, extras.map(tabelaLivre))) : null,
+  ];
+}
+
+/**
+ * @param conteudo escala publicada
+ * @param tamanho compacto | normal | amplo
+ * @param opcoes.modelo classico | novo; opcoes.cores Map(idPessoa → '#rrggbb') para o modelo clássico
+ */
+export function montarImpressao(conteudo, tamanho = tamanhoSalvo(), { modelo = modeloSalvo(), cores = new Map() } = {}) {
+  const area = document.getElementById('impressao');
+  const classico = modelo === 'classico';
+  limpar(area, classico ? h('div', { class: 'sheet' }, folhasClassico(conteudo, cores)) : folhasNovo(conteudo));
+  area.className = `area-impressao imp-${tamanho} modelo-${classico ? 'classico' : 'novo'}`;
   return area;
 }
 
-export function imprimir(conteudo, tamanho) {
-  montarImpressao(conteudo, tamanho);
+export function imprimir(conteudo, tamanho, opcoes) {
+  montarImpressao(conteudo, tamanho, opcoes);
   window.print();
 }

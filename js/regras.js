@@ -188,7 +188,7 @@ export function previsao(colaborador, inicio, dias, ctx) {
 // ───────────── Conteúdo da escala ─────────────
 // conteudo = {
 //   data, feriado: {nome}|null, observacoes,
-//   turnos: [{id, nome, entrada, saida, periodo, pessoas: [{id, nome, nota}]}],
+//   turnos: [{id, nome, entrada, saida, periodo, intervalo, pessoas: [{id, nome, nota}]}],
 //   grupos: [{id, nome, colunas, pagina, linhas: [{id, nome, valores: {}}]}],
 //   folgas: [{id, nome, motivo: {tipo, texto}}],
 // }
@@ -208,7 +208,7 @@ export function conteudoVazio(data, ctx) {
     feriado: feriado ? { nome: feriado.nome } : null,
     observacoes: '',
     turnos: turnosAtivos(ctx.turnos || []).map((t) => ({
-      id: t.id, nome: rotuloTurno(t), entrada: t.entrada.slice(0, 5), saida: t.saida.slice(0, 5), periodo: t.periodo, pessoas: [],
+      id: t.id, nome: rotuloTurno(t), entrada: t.entrada.slice(0, 5), saida: t.saida.slice(0, 5), periodo: t.periodo, intervalo: t.intervalo || '', pessoas: [],
     })),
     grupos: gruposOrdenados(ctx.grupos || []).map((g) => ({
       id: g.id, nome: g.nome, colunas: [...(g.colunas || [])], pagina: g.pagina, linhas: [],

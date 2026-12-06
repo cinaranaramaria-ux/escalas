@@ -12,3 +12,9 @@
 - `scripts/migracao/`: consulta de export (somente leitura) para o projeto antigo, conversor Node sem dependências que gera o SQL de INSERTs para a v2, e mapeamento com decisões a confirmar.
 - Prévia de conferência (`--previa`): HTML local com as folgas de cada pessoa nas próximas semanas, agrupadas por turma (domingo de folga, folga mantida, afastamentos).
 - Validação: 11 testes com dados fictícios (`tests/migracao.test.mjs`). Nada executado em banco real.
+
+## 2026-12-05 — Dois modelos de impressão
+- Diálogo de imprimir com escolha de modelo, lembrada no aparelho: **Clássico** (padrão), cópia da folha da versão antiga (verde #00b050 e amarelo #ffc000, Calibri, tabela por turno com Colaboradores/Entrada/Intervalo/Saída, quadro de caixas e fiscais por período e folgas, observações, blocos extras na 2ª folha, mesmas medidas dos tamanhos 0/50/100%), e **Novo**.
+- Turno ganha "Intervalo" e pessoa ganha "Cor na impressão clássica" (migração `004_impressao_classica.sql`). O site só envia esses campos quando preenchidos, então funciona antes da migração.
+- Horário diferente na nota da pessoa ("10:00 – 16:00 · int. 13:00", "entra 09:00", "sai 15:00") vai para as colunas; o resto da nota fica ao lado do nome.
+- Validação: teste de interface confere estrutura, cores, intervalo, contagem de fiscais e PDF de 2 folhas nos dois modelos; PDF clássico conferido visualmente.

@@ -1,7 +1,7 @@
 # Implantação
 
 1. Criar um projeto **novo** no Supabase (o projeto da versão anterior não é usado).
-2. SQL Editor → colar e executar `supabase/migrations/001_inicial.sql` uma vez.
+2. SQL Editor → colar e executar, em ordem e uma vez cada, os arquivos de `supabase/migrations/` (001, 002, 003, 004).
 3. Authentication → Providers → Email: manter ativo. Recomendado: exigir confirmação de e-mail. Opcional: desativar "Allow new users to sign up" e convidar usuários pelo painel.
 4. Authentication → URL Configuration: colocar o endereço publicado do site (ex.: GitHub Pages) em Site URL e Redirect URLs.
 5. Project Settings → API: copiar **Project URL** e a chave **anon/public** para `js/config.js`. Nunca usar a chave `service_role` no site.

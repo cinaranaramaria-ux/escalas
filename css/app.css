@@ -494,3 +494,15 @@ button.item-lista:hover { background: var(--superficie-2); }
 }
 .cal-curto-legenda { font-size: .7rem; color: var(--folga); background: var(--folga-suave); border-radius: 6px; padding: 0 5px; }
 @media (min-width: 700px) { .cal-curto-legenda, .cal-curto-legenda + * { } .legenda span:has(.cal-curto-legenda) { display: none; } }
+
+/* Diálogo de impressão: dois modelos lado a lado, com miniatura. */
+@media (min-width: 600px) { .cartoes-opcao.duas { grid-template-columns: repeat(2, 1fr); } }
+.miniatura { display: flex; flex-direction: column; gap: 2px; width: 56px; margin-bottom: 6px; padding: 3px; border: 1px solid var(--borda); border-radius: 4px; background: #fff; }
+.miniatura i { display: block; height: 6px; border: 1px solid #000; }
+.miniatura-classico i:nth-child(1) { background: #00b050; }
+.miniatura-classico i:nth-child(2) { background: #ffc000; }
+.miniatura-classico i:nth-child(3) { background: #fff; }
+.miniatura-novo i { border-width: 1px; }
+.miniatura-novo i:nth-child(1) { background: #e6e6e6; }
+.miniatura-novo i:nth-child(2), .miniatura-novo i:nth-child(3) { background: #fff; }
+.campo-cor { width: 64px; height: 40px; padding: 2px; }

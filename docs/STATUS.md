@@ -9,4 +9,5 @@ Atualizado em: 2026-12-05
 ## Pendências
 - Teste ponta a ponta no banco real: cadastrar, gerar, publicar, conflito e conta de leitura/pendente.
 - Migração dos cadastros: ferramenta pronta em `scripts/migracao/` (testada só com dados fictícios). Recomendado: `--padrao=5x2` (5×2 é a escala principal) e conferir a prévia (`--previa`) antes de importar. Falta o usuário exportar do projeto antigo, converter, conferir e importar.
-- Confirmar se contagem de fiscais por período e limite de folgas por dia devem voltar.
+- Rodar `supabase/migrations/004_impressao_classica.sql` no Supabase para gravar intervalo do turno e cor da pessoa (impressão clássica).
+- Confirmar se o limite de folgas por dia deve voltar (a contagem de fiscais por período voltou na impressão clássica).

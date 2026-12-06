@@ -68,6 +68,7 @@ function turnos(raiz) {
     const entrada = h('input', { type: 'time', value: t?.entrada?.slice(0, 5) || '08:00', required: true });
     const saida = h('input', { type: 'time', value: t?.saida?.slice(0, 5) || '16:20', required: true });
     const nome = h('input', { type: 'text', value: t?.nome || '', maxlength: 40, placeholder: 'Ex.: Abertura' });
+    const intervalo = h('input', { type: 'text', value: t?.intervalo || '', maxlength: 30, placeholder: 'Ex.: 12:00 – 13:00' });
     const periodo = h('select', null, h('option', { value: 'manha' }, 'Manhã'), h('option', { value: 'tarde' }, 'Tarde / noite'));
     periodo.value = t?.periodo || 'manha';
     entrada.addEventListener('change', () => { if (!t) periodo.value = entrada.value < '12:00' ? 'manha' : 'tarde'; });
@@ -78,6 +79,7 @@ function turnos(raiz) {
         campo('Entrada', entrada), campo('Saída', saida),
         campo('Nome (opcional)', nome, 'Vazio: a escala mostra o horário.'),
         campo('Período', periodo, 'Usado para separar manhã e tarde.'),
+        campo('Intervalo (opcional)', intervalo, 'Aparece na coluna Intervalo da impressão clássica.'),
         h('label', { class: 'opcao' }, ativo, h('span', null, 'Ativo', h('small', null, 'Turnos inativos não aparecem nas novas escalas.')))),
       acoes: [
         t ? { texto: 'Excluir', tipo: 'perigo-suave', antes: async () => {
@@ -90,6 +92,8 @@ function turnos(raiz) {
         { texto: 'Salvar', tipo: 'primario', antes: async () => {
           if (!entrada.value || !saida.value) { notificar('Informe entrada e saída.', { tipo: 'erro' }); return false; }
           const dados = { entrada: entrada.value, saida: saida.value, nome: nome.value.trim(), periodo: periodo.value, ativo: ativo.checked };
+          // Só envia o intervalo quando usado: funciona mesmo antes da migração 004.
+          if (intervalo.value.trim() || t?.intervalo) dados.intervalo = intervalo.value.trim();
           const ok = await tentar(() => (t ? estado.api.atualizar('turnos', t.id, dados)
             : estado.api.inserir('turnos', { ...dados, ordem: estado.turnos.length + 1 })), 'Não foi possível salvar', t ? 'Turno atualizado.' : 'Turno criado.');
           if (ok) await recarregar(desenhar);

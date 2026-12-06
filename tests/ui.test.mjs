@@ -73,15 +73,32 @@ await caso('gerar, explicar folga, publicar e montar impressão A4', async () =>
   await p.getByText('Publicada', { exact: true }).waitFor();
   await p.locator('#conteudo').getByRole('button', { name: 'Imprimir' }).waitFor();
   assert.equal(await p.getByRole('button', { name: 'Adicionar pessoa' }).count(), 0, 'publicada fica somente leitura');
-  await p.evaluate(async (data) => {
+  const montar = (modelo) => p.evaluate(async ({ data, modelo }) => {
     const m = await import('/js/impressao.js');
     const linhas = await window.__escalasDemo.listar('escalas', { filtro: { data } });
-    m.montarImpressao(linhas[0].publicada, 'normal');
-  }, terca);
+    const cores = new Map((await window.__escalasDemo.listar('colaboradores')).filter((c) => c.cor).map((c) => [c.id, c.cor]));
+    return m.montarImpressao(linhas[0].publicada, 'normal', { modelo, cores }).innerText;
+  }, { data: terca, modelo });
+  const paginasPdf = (pdf) => (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  // Modelo clássico (padrão): mesma estrutura da folha antiga.
+  const texto = await montar('classico');
+  assert.match(texto, /ESCALA DE TRABALHO — \d{2}\/\d{2}\/\d{4} \(TERÇA-FEIRA\)/);
+  assert.match(texto, /COLABORADORESENTRADAINTERVALOSAÍDA/);
+  assert.match(texto, /12:00 – 13:00/, 'intervalo do turno na coluna própria');
+  assert.match(texto, /BRUNO LIMA \(SAÍDA 15H\)/, 'nota que não é horário fica ao lado do nome');
+  assert.match(texto, /QUANTIDADE DE FISCAIS1 PELA MANHÃ1 PELA TARDE\/NOITE/);
+  const gabi = await p.locator('#impressao tr', { hasText: 'GABRIELA REIS' }).evaluate((tr) => getComputedStyle(tr).color);
+  assert.equal(gabi, 'rgb(0, 112, 192)', 'cor da pessoa no nome');
+  const verde = await p.locator('#impressao .exhdr').first().evaluate((th) => getComputedStyle(th).backgroundColor);
+  assert.equal(verde, 'rgb(0, 176, 80)');
   await p.emulateMedia({ media: 'print' });
-  const pdf = await p.pdf({ format: 'A4', path: 'tests/artifacts/escala.pdf' });
-  const paginas = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
-  assert.equal(paginas, 2, 'turnos na primeira folha e bloco Jovem Aprendiz na segunda');
+  let pdf = await p.pdf({ format: 'A4', path: 'tests/artifacts/escala-classica.pdf' });
+  assert.equal(paginasPdf(pdf), 2, 'clássico: turnos na primeira folha e Jovem Aprendiz na segunda');
+  await p.emulateMedia({ media: 'screen' });
+  await montar('novo');
+  await p.emulateMedia({ media: 'print' });
+  pdf = await p.pdf({ format: 'A4', path: 'tests/artifacts/escala.pdf' });
+  assert.equal(paginasPdf(pdf), 2, 'novo: turnos na primeira folha e bloco Jovem Aprendiz na segunda');
   await p.context().close();
 });
 

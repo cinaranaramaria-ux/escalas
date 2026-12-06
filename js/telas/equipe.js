@@ -85,6 +85,7 @@ export async function tela(raiz, [id]) {
     const datalist = h('datalist', { id: 'lista-funcoes' }, funcoes.map((f) => h('option', { value: f })));
     const contrato = h('input', { type: 'date', value: c?.contrato_ate || '', disabled: !editavel });
     const ativo = h('input', { type: 'checkbox', checked: c ? c.ativo : true, disabled: !editavel });
+    const cor = h('input', { type: 'color', value: c?.cor || '#000000', disabled: !editavel, class: 'campo-cor' });
 
     // Regra
     const r = {
@@ -222,6 +223,7 @@ export async function tela(raiz, [id]) {
         h('div', { class: 'form-grade duas' },
           campo('Nome', nome),
           campo('Função', funcao, 'Opcional. Ajuda a encontrar a pessoa.'),
+          campo('Cor na impressão clássica', cor, 'Preto: sem destaque. Use para diferenciar líderes, aprendizes etc.'),
           campo('Contrato até', contrato, 'Opcional. Depois dessa data, a pessoa sai das escalas.'),
           h('label', { class: 'opcao', style: { alignSelf: 'end' } }, ativo, h('span', null, 'Ativo', h('small', null, 'Desmarque quando a pessoa sair da equipe. O histórico é mantido.'))))),
       h('section', { class: 'pilha' }, h('h3', null, 'Regra de folga'), areaRegra, previa, historico),
@@ -242,6 +244,9 @@ export async function tela(raiz, [id]) {
       if (r.tipo === 'turma' && !r.turma_id) { notificar('Escolha uma turma.', { tipo: 'erro' }); return false; }
       try {
         const dados = { nome: nomeLimpo, funcao: funcao.value.trim(), contrato_ate: contrato.value || null, ativo: ativo.checked };
+        // Preto = sem cor. Só envia quando usado: funciona mesmo antes da migração 004.
+        const corEscolhida = cor.value.toLowerCase() === '#000000' ? '' : cor.value.toLowerCase();
+        if (corEscolhida || c?.cor) dados.cor = corEscolhida;
         const salvo = c ? await estado.api.atualizar('colaboradores', c.id, dados) : await estado.api.inserir('colaboradores', dados);
         if (!regraIgual(regra, regraAtual)) {
           const inicio = regraAtual ? r.inicio : SEMPRE;

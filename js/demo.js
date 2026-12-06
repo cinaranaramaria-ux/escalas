@@ -7,12 +7,12 @@ export function dadosDemonstracao(hoje = hojeISO()) {
   const id = (s) => `demo-${s}`;
 
   const turnos = [
-    { id: id('t06'), nome: '', entrada: '06:00', saida: '14:20', periodo: 'manha', ordem: 1, ativo: true },
-    { id: id('t08'), nome: '', entrada: '08:00', saida: '16:20', periodo: 'manha', ordem: 2, ativo: true },
-    { id: id('t14'), nome: '', entrada: '14:00', saida: '22:20', periodo: 'tarde', ordem: 3, ativo: true },
+    { id: id('t06'), nome: '', entrada: '06:00', saida: '14:20', intervalo: '10:00 – 11:00', periodo: 'manha', ordem: 1, ativo: true },
+    { id: id('t08'), nome: '', entrada: '08:00', saida: '16:20', intervalo: '12:00 – 13:00', periodo: 'manha', ordem: 2, ativo: true },
+    { id: id('t14'), nome: '', entrada: '14:00', saida: '22:20', intervalo: '18:00 – 19:00', periodo: 'tarde', ordem: 3, ativo: true },
   ];
   const grupos = [
-    { id: id('gf'), nome: 'Fiscais', colunas: ['Horário'], pagina: 1, ordem: 1 },
+    { id: id('gf'), nome: 'Fiscais', colunas: ['Horário', 'Intervalo'], pagina: 1, ordem: 1 },
     { id: id('gj'), nome: 'Jovem Aprendiz', colunas: ['Horário', 'Setor'], pagina: 2, ordem: 2 },
   ];
   const turmas = [
@@ -20,18 +20,18 @@ export function dadosDemonstracao(hoje = hojeISO()) {
     { id: id('tb'), nome: 'Turma B', versoes: [{ inicio: `${ano}-01-01`, dias: [3, 5], dia_mantido: 5, intervalo_domingo: 21 }] },
   ];
   const pessoas = [
-    ['ana', 'Ana Souza', 'Operadora de caixa'],
+    ['ana', 'Ana Souza', 'Operadora de caixa', '#c00000'],
     ['bruno', 'Bruno Lima', 'Operador de caixa'],
     ['carla', 'Carla Dias', 'Operadora de caixa'],
     ['diego', 'Diego Rocha', 'Repositor'],
     ['elisa', 'Elisa Prado', 'Repositora'],
     ['fabio', 'Fábio Nunes', 'Repositor'],
-    ['gabi', 'Gabriela Reis', 'Fiscal'],
+    ['gabi', 'Gabriela Reis', 'Fiscal', '#0070c0'],
     ['hugo', 'Hugo Alves', 'Fiscal'],
     ['iris', 'Íris Melo', 'Jovem aprendiz'],
     ['joao', 'João Pires', 'Operador de caixa'],
   ];
-  const colaboradores = pessoas.map(([k, nome, funcao]) => ({ id: id(k), nome, funcao, ativo: true, contrato_ate: null }));
+  const colaboradores = pessoas.map(([k, nome, funcao, cor = '']) => ({ id: id(k), nome, funcao, cor, ativo: true, contrato_ate: null }));
   const inicio = `${ano}-01-01`;
   const regraTurma = (k, turma, semanas) => ({
     id: id(`r-${k}`), colaborador_id: id(k), inicio, turma_id: id(turma), dias_fixos: [],
@@ -61,7 +61,7 @@ export function dadosDemonstracao(hoje = hojeISO()) {
         [id('t14')]: [{ id: id('carla') }, { id: id('joao') }],
       },
       grupos: {
-        [id('gf')]: [{ id: id('gabi'), valores: { Horário: '07:00 – 15:20' } }, { id: id('hugo'), valores: { Horário: '13:40 – 22:00' } }],
+        [id('gf')]: [{ id: id('gabi'), valores: { Horário: '07:00 – 15:20', Intervalo: '11:00 – 12:00' } }, { id: id('hugo'), valores: { Horário: '13:40 – 22:00', Intervalo: '18:00 – 19:00' } }],
         [id('gj')]: [{ id: id('iris'), valores: { Horário: '09:00 – 15:00', Setor: 'Hortifrúti' } }],
       },
     },

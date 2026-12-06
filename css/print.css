@@ -18,6 +18,34 @@
 .imp-lado-a-lado { display: flex; flex-wrap: wrap; gap: 4mm; align-items: flex-start; }
 .imp-lado-a-lado .imp-tabela { flex: 1 1 45%; width: auto; }
 
+/* ───── Modelo clássico: cópia da folha da versão antiga (escala.css) ─────
+   Medidas dos tamanhos = controle antigo em 0%, 50% e 100%. */
+.modelo-classico { --cor-primaria: #00b050; --cor-secundaria: #ffc000;
+  --escala-fonte: 11.5px; --escala-linha: 1.11; --escala-padding-y: 1.75px; --escala-padding-x: 3.5px;
+  --escala-aside-padding: 3.5px; --escala-titulo-fonte: 13px; --escala-titulo-padding: 3.5px;
+  font-size: 11px; line-height: 1.12; }
+.modelo-classico.imp-compacto { --escala-fonte: 11px; --escala-linha: 1.10; --escala-padding-y: 1.5px; --escala-padding-x: 3px;
+  --escala-aside-padding: 3px; --escala-titulo-fonte: 12px; --escala-titulo-padding: 3px; }
+.modelo-classico.imp-amplo { --escala-fonte: 12px; --escala-linha: 1.12; --escala-padding-y: 8px; --escala-padding-x: 4px;
+  --escala-aside-padding: 4px; --escala-titulo-fonte: 14px; --escala-titulo-padding: 4px; }
+.sheet { font-family: Calibri, Arial, sans-serif; color: #111; font-weight: 700; text-transform: uppercase; }
+.sheet-heading { border: 1px solid #000; padding: var(--escala-titulo-padding); font-size: var(--escala-titulo-fonte); line-height: 1.12; text-align: center; font-weight: 700; background: var(--cor-primaria); break-after: avoid-page; }
+.sheet-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); align-items: start; border: 1px solid #000; }
+.sheet-main { display: flex; flex-direction: column; min-width: 0; }
+.shift-block, .sheet-fiscais, .sheet-aside-block, .sheet-extra { break-inside: avoid; }
+.sheet .extbl { width: 100%; border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: var(--escala-fonte); line-height: var(--escala-linha); background: #fff; table-layout: fixed; }
+.sheet .extbl th, .sheet .extbl td { border: 1px solid #000; padding: var(--escala-padding-y) var(--escala-padding-x); vertical-align: middle; overflow-wrap: anywhere; font-weight: 700; }
+.sheet .extbl td { text-align: center; }
+.sheet .extbl .exhdr { background: var(--cor-primaria); text-align: center; }
+.sheet .extbl .exsub { background: var(--cor-secundaria); text-align: center; }
+.sheet .sheet-aside td { padding: var(--escala-aside-padding); }
+.sheet tr { break-inside: avoid; }
+.sheet-observacoes { white-space: pre-wrap; border: 1px solid #000; margin: 2px 0 0; padding: 4px; font-size: 11px; line-height: 1.15; font-weight: 700; break-inside: avoid; }
+.sheet-page-extras { break-before: page; }
+.sheet-extras { display: flex; gap: 8px; flex-wrap: wrap; align-items: start; }
+.sheet-extra { flex: 1 1 calc(50% - 4px); min-width: 0; }
+.sheet-main .sheet-extra { flex: none; }
+
 @media print {
   @page { size: A4; margin: 8mm; }
   body { background: #fff; }
