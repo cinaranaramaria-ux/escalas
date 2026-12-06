@@ -1,0 +1,265 @@
+// Editor da escala, usado na Escala do dia e no Padrão da escala.
+import { horarioTurno, locais, mover, remover, situacao } from '../regras.js';
+import { ctx, estado } from '../store.js';
+import { botao, botaoIcone, campo, confirmar, dialogo, escolherAcao, h, icone, limpar } from '../ui.js';
+
+const PERIODOS = { manha: 'Manhã', tarde: 'Tarde / noite' };
+
+/**
+ * @param {object} op
+ * @param {object} op.conteudo     estrutura da escala (ver regras.js)
+ * @param {boolean} op.editavel
+ * @param {'dia'|'padrao'} op.modo
+ * @param {(c: object) => void} op.aoMudar
+ */
+export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => {} }) {
+  let atual = structuredClone(conteudo);
+  const raiz = h('div', { class: 'pilha' });
+  const ehDia = modo === 'dia';
+
+  const mudar = (novo, redesenhar = true) => {
+    atual = novo;
+    aoMudar(structuredClone(atual));
+    if (redesenhar) desenhar();
+  };
+
+  // ───── Ações sobre pessoas ─────
+  const destinos = () => [
+    ...atual.turnos.map((t) => ({ tipo: 'turno', id: t.id, nome: t.nome, dica: horarioTurno(t) !== t.nome ? horarioTurno(t) : PERIODOS[t.periodo] })),
+    ...atual.grupos.map((g) => ({ tipo: 'grupo', id: g.id, nome: g.nome, dica: 'Bloco da escala' })),
+    ...(ehDia ? [{ tipo: 'folga', id: 'folga', nome: 'Folgas', dica: 'Não trabalha neste dia' }] : []),
+  ];
+
+  const motivoFolga = (id) => {
+    const c = estado.colaboradores.find((x) => x.id === id);
+    return c && ehDia ? situacao(c, atual.data, ctx()).motivo : null;
+  };
+
+  async function moverPara(pessoa, origemId) {
+    const opcoes = destinos().filter((d) => d.id !== origemId).map((d) => ({ valor: d, texto: d.nome, dica: d.dica, icone: d.tipo === 'folga' ? 'folga' : 'mover' }));
+    const destino = await escolherAcao(`Mover ${pessoa.nome} para…`, opcoes, 'A pessoa sai do lugar atual e entra no escolhido.');
+    if (destino) mudar(mover(atual, pessoa, destino, destino.tipo === 'folga' ? motivoFolga(pessoa.id) : undefined));
+  }
+
+  async function editarNota(turnoId, pessoa) {
+    const entrada = h('input', { type: 'text', value: pessoa.nota || '', maxlength: 60, placeholder: 'Ex.: saída 15h, cobre o caixa 3' });
+    const ok = await dialogo({
+      titulo: `Observação para ${pessoa.nome}`,
+      corpo: campo('Aparece ao lado do nome, também na impressão', entrada),
+      acoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Salvar', tipo: 'primario', valor: true }],
+    });
+    if (!ok) return;
+    const novo = structuredClone(atual);
+    const p = novo.turnos.find((t) => t.id === turnoId).pessoas.find((x) => x.id === pessoa.id);
+    p.nota = entrada.value.trim();
+    mudar(novo);
+  }
+
+  async function acoesPessoa(pessoa, local) {
+    if (!editavel) return;
+    const opcoes = [
+      { valor: 'mover', texto: 'Mover para…', dica: 'Outro turno, bloco ou folga', icone: 'mover' },
+      local.tipo === 'turno' ? { valor: 'nota', texto: pessoa.nota ? 'Editar observação' : 'Adicionar observação', dica: 'Ex.: saída 15h', icone: 'nota' } : null,
+      ehDia ? { valor: 'folga', texto: 'Marcar folga neste dia', dica: 'Vai para a lista de folgas', icone: 'folga' } : null,
+      { valor: 'remover', texto: 'Tirar da escala', dica: 'A pessoa fica sem lugar neste dia', icone: 'lixo', perigo: true },
+    ].filter(Boolean);
+    const acao = await escolherAcao(pessoa.nome, opcoes, `Está em: ${local.nome}`);
+    if (acao === 'mover') moverPara(pessoa, local.id);
+    if (acao === 'nota') editarNota(local.id, pessoa);
+    if (acao === 'folga') mudar(mover(atual, pessoa, { tipo: 'folga' }, motivoFolga(pessoa.id)));
+    if (acao === 'remover') mudar(remover(atual, pessoa.id));
+  }
+
+  async function explicarFolga(f) {
+    const opcoes = editavel ? [
+      { valor: 'trabalhar', texto: 'Colocar para trabalhar', dica: 'Escolher turno ou bloco', icone: 'mover' },
+      { valor: 'remover', texto: 'Tirar da lista de folgas', dica: 'Fica sem lugar neste dia', icone: 'lixo', perigo: true },
+    ] : [];
+    const corpo = h('div', { class: 'pilha' },
+      h('div', { class: 'aviso aviso-info' }, icone('porque'), h('div', null, h('strong', null, 'Por que está de folga?'), f.motivo?.texto || 'Folga marcada nesta escala.')),
+      f.motivo?.tipo === 'manual' ? null : h('p', { class: 'dica' }, 'Isto vem do cadastro da pessoa (Equipe). Para mudar a regra, edite a ficha dela.'));
+    let escolha = null;
+    await dialogo({
+      titulo: f.nome, corpo,
+      acoes: [
+        { texto: 'Ver ficha', valor: 'ficha', antes: () => { escolha = 'ficha'; } },
+        ...opcoes.map((o) => ({ texto: o.texto, tipo: o.valor === 'trabalhar' ? 'primario' : 'secundario', antes: () => { escolha = o.valor; } })),
+      ],
+    });
+    if (escolha === 'ficha') location.hash = `#/equipe/${f.id}`;
+    if (escolha === 'trabalhar') moverPara(f, 'folga');
+    if (escolha === 'remover') mudar(remover(atual, f.id));
+  }
+
+  // ───── Escolher pessoa para um lugar ─────
+  async function adicionar(destino) {
+    const onde = locais(atual);
+    const lista = estado.colaboradores.filter((c) => c.ativo).map((c) => {
+      const s = ehDia ? situacao(c, atual.data, ctx()) : { disponivel: true, motivo: null };
+      const lugar = (onde.get(c.id) || [])[0] || null;
+      let status = 'Disponível';
+      let ordem = 0;
+      if (lugar) { status = `Já está em ${lugar.nome}`; ordem = 2; }
+      if (!s.disponivel) { status = s.motivo.texto; ordem = lugar?.tipo === 'folga' ? 3 : 1; }
+      return { c, s, lugar, status, ordem };
+    }).filter((x) => !(x.lugar && x.lugar.id === destino.id))
+      .sort((a, b) => a.ordem - b.ordem || a.c.nome.localeCompare(b.c.nome, 'pt-BR'));
+
+    let escolhido = null;
+    const busca = h('input', { type: 'search', placeholder: 'Buscar pelo nome', 'aria-label': 'Buscar pessoa' });
+    const ul = h('ul', { class: 'lista' });
+    const desenharLista = () => {
+      const termo = busca.value.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+      const filtrados = lista.filter((x) => x.c.nome.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').includes(termo));
+      limpar(ul, filtrados.length ? filtrados.map((x) => h('li', null, h('button', {
+        type: 'button', class: 'item-lista',
+        onclick: (ev) => { escolhido = x; ev.currentTarget.closest('dialog').querySelector('.dialogo-topo .btn-icone').click(); },
+      },
+      h('span', { class: 'avatar' }, iniciais(x.c.nome)),
+      h('span', { class: 'principal-item' },
+        h('span', { class: 'titulo-item' }, x.c.nome),
+        h('span', { class: 'detalhe-item' }, x.status)),
+      x.ordem === 0 ? h('span', { class: 'selo selo-ok' }, 'Livre') : !x.s.disponivel ? h('span', { class: 'selo selo-folga' }, 'Folga') : null)))
+        : h('li', { class: 'vazio-bloco' }, estado.colaboradores.length ? 'Ninguém encontrado.' : 'Cadastre pessoas em Equipe.'));
+    };
+    busca.addEventListener('input', desenharLista);
+    desenharLista();
+    await dialogo({ titulo: `Adicionar em ${destino.nome}`, descricao: 'Pessoas livres aparecem primeiro. Quem já está em outro lugar será movido.', corpo: h('div', { class: 'pilha' }, busca, ul), acoes: [] });
+    if (!escolhido) return;
+    const { c, s, lugar } = escolhido;
+    if (lugar && lugar.tipo !== 'folga' && !(await confirmar({ titulo: 'Mover pessoa?', texto: `${c.nome} está em ${lugar.nome}. Mover para ${destino.nome}?`, confirmar: 'Mover' }))) return;
+    if (!s.disponivel && destino.tipo !== 'folga' && !(await confirmar({ titulo: 'Escalar no dia de folga?', texto: `${c.nome}: ${s.motivo.texto}. Escalar mesmo assim só neste dia?`, confirmar: 'Escalar' }))) return;
+    mudar(mover(atual, { id: c.id, nome: c.nome }, destino, destino.tipo === 'folga' ? s.motivo || undefined : undefined));
+  }
+
+  // ───── Arrastar e soltar (atalho no computador; o menu faz o mesmo) ─────
+  const arrastavel = (el, pessoa, origemId) => {
+    if (!editavel) return el;
+    el.draggable = true;
+    el.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ id: pessoa.id, nome: pessoa.nome, origemId }));
+      e.dataTransfer.effectAllowed = 'move';
+      el.classList.add('arrastando');
+    });
+    el.addEventListener('dragend', () => el.classList.remove('arrastando'));
+    return el;
+  };
+  const destinoSoltar = (el, destino) => {
+    if (!editavel) return el;
+    el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('destino-ativo'); });
+    el.addEventListener('dragleave', () => el.classList.remove('destino-ativo'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.classList.remove('destino-ativo');
+      try {
+        const p = JSON.parse(e.dataTransfer.getData('text/plain'));
+        if (p.origemId === destino.id) return;
+        mudar(mover(atual, p, destino, destino.tipo === 'folga' ? motivoFolga(p.id) : undefined));
+      } catch { /* arrasto de outra origem */ }
+    });
+    return el;
+  };
+
+  // ───── Desenho ─────
+  const chipPessoa = (pessoa, local, extra = {}) => arrastavel(h(editavel || extra.clicavel ? 'button' : 'div', {
+    type: editavel || extra.clicavel ? 'button' : undefined,
+    class: ['pessoa', extra.classe],
+    'aria-label': editavel ? `${pessoa.nome}, ${local.nome}. Abrir ações` : undefined,
+    onclick: extra.aoClicar || (() => acoesPessoa(pessoa, local)),
+  },
+  h('span', { class: 'pessoa-nome' }, pessoa.nome, extra.nota || pessoa.nota ? h('span', { class: 'pessoa-nota' }, extra.nota || pessoa.nota) : null),
+  editavel ? icone('mover') : extra.clicavel ? icone('porque') : null), pessoa, local.id);
+
+  function blocoTurno(t) {
+    const local = { tipo: 'turno', id: t.id, nome: t.nome };
+    const lista = destinoSoltar(h('ul', { class: 'pessoas', 'aria-label': `Pessoas em ${t.nome}` },
+      t.pessoas.length ? t.pessoas.map((p) => h('li', null, chipPessoa(p, local))) : h('li', { class: 'vazio-bloco' }, editavel ? 'Ninguém ainda.' : 'Ninguém escalado.')), local);
+    return h('section', { class: 'cartao bloco-escala', 'aria-label': t.nome },
+      h('header', { class: 'cartao-topo' },
+        h('div', { style: { flex: '1' } },
+          h('h3', { class: 'horario' }, t.nome),
+          h('span', { class: 'periodo' }, [t.nome !== horarioTurno(t) ? horarioTurno(t) : null, PERIODOS[t.periodo]].filter(Boolean).join(' · '))),
+        h('span', { class: 'contagem', title: 'Pessoas neste turno' }, String(t.pessoas.length))),
+      lista,
+      editavel ? botao('Adicionar pessoa', { icone: 'mais', class: 'adicionar btn-pequeno', aoClicar: () => adicionar(local) }) : null);
+  }
+
+  function blocoGrupo(g) {
+    const local = { tipo: 'grupo', id: g.id, nome: g.nome };
+    const tabela = h('table', { class: 'tabela-grupo' },
+      h('thead', null, h('tr', null, h('th', null, 'Nome'), g.colunas.map((c) => h('th', null, c)), editavel ? h('th', { class: 'sr' }, 'Ações') : null)),
+      h('tbody', null, g.linhas.length ? g.linhas.map((l) => h('tr', null,
+        h('td', null, editavel ? chipPessoa(l, local) : l.nome),
+        g.colunas.map((col) => h('td', null, editavel
+          ? h('input', {
+            type: 'text', value: l.valores?.[col] || '', 'aria-label': `${col} de ${l.nome}`, maxlength: 40,
+            oninput: (e) => {
+              const novo = structuredClone(atual);
+              const linha = novo.grupos.find((x) => x.id === g.id).linhas.find((x) => x.id === l.id);
+              linha.valores = { ...linha.valores, [col]: e.target.value };
+              mudar(novo, false);
+            },
+          })
+          : (l.valores?.[col] || '—'))),
+        editavel ? h('td', { class: 'acoes-linha' }, botaoIcone('lixo', `Tirar ${l.nome} de ${g.nome}`, () => mudar(remover(atual, l.id)), { class: 'pequeno' })) : null))
+        : h('tr', null, h('td', { colspan: g.colunas.length + 2, class: 'vazio-bloco' }, 'Ninguém neste bloco.'))));
+    return destinoSoltar(h('section', { class: 'cartao bloco-escala bloco-largo', 'aria-label': g.nome },
+      h('header', { class: 'cartao-topo' }, h('h3', null, g.nome), h('span', { class: 'contagem' }, String(g.linhas.length))),
+      h('div', { class: 'cartao-corpo compacto', style: { overflowX: 'auto' } }, tabela),
+      editavel ? botao('Adicionar pessoa', { icone: 'mais', class: 'adicionar btn-pequeno', aoClicar: () => adicionar(local) }) : null), local);
+  }
+
+  function blocoFolgas() {
+    const local = { tipo: 'folga', id: 'folga', nome: 'Folgas' };
+    const lista = destinoSoltar(h('ul', { class: 'pessoas', 'aria-label': 'Pessoas de folga' },
+      atual.folgas.length ? atual.folgas.map((f) => h('li', null, chipPessoa(f, local, {
+        classe: ['pessoa-folga', `tipo-${f.motivo?.tipo || 'folga'}`], nota: f.motivo?.texto, clicavel: true, aoClicar: () => explicarFolga(f),
+      }))) : h('li', { class: 'vazio-bloco' }, 'Ninguém de folga.')), local);
+    return h('section', { class: 'cartao bloco-escala bloco-largo', 'aria-label': 'Folgas e ausências' },
+      h('header', { class: 'cartao-topo' },
+        icone('folga'),
+        h('h3', null, 'Folgas e ausências'),
+        h('span', { class: 'contagem' }, String(atual.folgas.length))),
+      h('p', { class: 'dica', style: { padding: '8px 16px 0' } }, 'Toque em um nome para ver por que a pessoa está de folga.'),
+      lista,
+      editavel ? botao('Marcar folga', { icone: 'mais', class: 'adicionar btn-pequeno', aoClicar: () => adicionar(local) }) : null);
+  }
+
+  function blocoObservacoes() {
+    if (!editavel) {
+      return atual.observacoes ? h('section', { class: 'cartao bloco-largo' },
+        h('header', { class: 'cartao-topo' }, icone('nota'), h('h3', null, 'Observações')),
+        h('div', { class: 'cartao-corpo', style: { whiteSpace: 'pre-line' } }, atual.observacoes)) : null;
+    }
+    const area = h('textarea', {
+      maxlength: 1000, placeholder: 'Ex.: inventário às 7h; reunião de equipe às 14h.',
+      oninput: (e) => mudar({ ...atual, observacoes: e.target.value }, false),
+    });
+    area.value = atual.observacoes || '';
+    return h('section', { class: 'cartao bloco-largo' },
+      h('header', { class: 'cartao-topo' }, icone('nota'), h('h3', null, 'Observações')),
+      h('div', { class: 'cartao-corpo' }, campo('Aparecem na impressão, abaixo dos turnos', area)));
+  }
+
+  function desenhar() {
+    const semEstrutura = !atual.turnos.length && !atual.grupos.length;
+    limpar(raiz,
+      semEstrutura ? h('div', { class: 'aviso aviso-alerta' }, icone('alerta'), h('div', null,
+        'Ainda não há turnos cadastrados. ', h('a', { href: '#/configurar/turnos' }, 'Cadastrar turnos'))) : null,
+      h('div', { class: 'escala-grade' },
+        atual.turnos.map(blocoTurno),
+        atual.grupos.filter((g) => g.pagina === 1).map(blocoGrupo),
+        ehDia ? blocoFolgas() : null,
+        atual.grupos.filter((g) => g.pagina !== 1).map(blocoGrupo),
+        ehDia ? blocoObservacoes() : null));
+  }
+
+  desenhar();
+  return {
+    elemento: raiz,
+    conteudo: () => structuredClone(atual),
+    definir(novo, edit = editavel) { atual = structuredClone(novo); editavel = edit; desenhar(); },
+  };
+}
+
+export const iniciais = (nome) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();

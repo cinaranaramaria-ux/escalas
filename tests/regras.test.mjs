@@ -1,0 +1,157 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../js/regras.js';
+
+// 01/11/2026 é domingo.
+const turmaA = { id: 'tA', nome: 'Turma A', versoes: [{ inicio: '2026-01-01', dias: [2, 4], dia_mantido: 4, intervalo_domingo: 21 }] };
+const regraTurma = { colaborador_id: 'ana', inicio: '2026-01-01', turma_id: 'tA', ciclo_base: '2026-11-01', dias_fixos: [] };
+const folga = (regra, data, turmas = [turmaA]) => R.folgaPorRegra(regra, turmas, data);
+
+test('datas: dia da semana, meses e validação', () => {
+  assert.equal(R.diaSemana('1970-01-01'), 4);
+  assert.equal(R.diaSemana('2026-11-01'), 0);
+  assert.equal(R.diasDoMes('2026-02').length, 28);
+  assert.equal(R.somarMeses('2026-12', 1), '2027-01');
+  assert.equal(R.somarMeses('2027-01', -1), '2026-12');
+  assert.ok(R.dataValida('2026-02-28'));
+  assert.ok(!R.dataValida('2026-02-30'));
+  assert.equal(R.dataPorExtenso('2026-11-01'), 'domingo, 1 de novembro');
+});
+
+test('turma 5×2: domingo a cada 21 dias e dia mantido na semana do domingo de folga', () => {
+  assert.ok(folga(regraTurma, '2026-11-01'), 'domingo de referência é folga');
+  assert.equal(folga(regraTurma, '2026-11-08'), null, 'domingo seguinte trabalha');
+  assert.equal(folga(regraTurma, '2026-11-15'), null);
+  assert.ok(folga(regraTurma, '2026-11-22'), '21 dias depois é folga');
+  assert.equal(folga(regraTurma, '2026-11-29'), null, 'não usa mais 28 dias');
+  // Semana do domingo de folga (01/11): terça trabalha, quinta (mantida) folga.
+  assert.equal(folga(regraTurma, '2026-11-03'), null);
+  assert.match(folga(regraTurma, '2026-11-05').texto, /mantém só a quinta/);
+  // Semana comum: terça e quinta.
+  assert.ok(folga(regraTurma, '2026-11-10'));
+  assert.ok(folga(regraTurma, '2026-11-12'));
+  assert.equal(folga(regraTurma, '2026-11-11'), null);
+});
+
+test('turma: nova versão vale a partir da data de início e preserva o passado', () => {
+  const t = { ...turmaA, versoes: [...turmaA.versoes, { inicio: '2026-12-01', dias: [3, 5], dia_mantido: 5, intervalo_domingo: 21 }] };
+  assert.ok(folga(regraTurma, '2026-11-10', [t]), 'terça antiga continua folga');
+  assert.equal(folga(regraTurma, '2026-12-01', [t]), null, 'terça nova trabalha');
+  assert.ok(folga(regraTurma, '2026-12-02', [t]), 'quarta nova é folga');
+});
+
+test('dias fixos e ciclo individual', () => {
+  const fixa = { colaborador_id: 'b', inicio: '2026-01-01', dias_fixos: [1] };
+  assert.match(folga(fixa, '2026-11-02').texto, /segunda/);
+  assert.equal(folga(fixa, '2026-11-03'), null);
+  const ciclo = { colaborador_id: 'c', inicio: '2026-01-01', dias_fixos: [], ciclo_base: '2026-11-01', ciclo_intervalo: 7 };
+  assert.ok(folga(ciclo, '2026-11-08'));
+  assert.equal(folga(ciclo, '2026-10-25'), null, 'ciclo não vale antes da data-base');
+});
+
+test('vigência: vale a regra com o início mais recente até a data', () => {
+  const regras = [
+    { colaborador_id: 'x', inicio: '2026-01-01', dias_fixos: [1] },
+    { colaborador_id: 'x', inicio: '2026-11-15', dias_fixos: [3] },
+  ];
+  assert.deepEqual(R.regraVigente(regras, 'x', '2026-11-14').dias_fixos, [1]);
+  assert.deepEqual(R.regraVigente(regras, 'x', '2026-11-15').dias_fixos, [3]);
+  assert.equal(R.regraVigente(regras, 'x', '2025-12-31'), null);
+});
+
+test('situação: contrato, desativado e prioridade dos afastamentos', () => {
+  const ctx = {
+    regras: [regraTurma], turmas: [turmaA], feriados: [],
+    afastamentos: [
+      { colaborador_id: 'ana', tipo: 'folga_extra', inicio: '2026-11-10', fim: '2026-11-10' },
+      { colaborador_id: 'ana', tipo: 'ferias', inicio: '2026-11-09', fim: '2026-11-20' },
+    ],
+  };
+  const ana = { id: 'ana', nome: 'Ana', ativo: true };
+  assert.equal(R.situacao(ana, '2026-11-10', ctx).motivo.tipo, 'ferias');
+  assert.equal(R.situacao({ ...ana, contrato_ate: '2026-11-01' }, '2026-11-02', ctx).motivo.tipo, 'contrato');
+  assert.equal(R.situacao({ ...ana, ativo: false }, '2026-11-02', ctx).motivo.tipo, 'inativo');
+  assert.ok(R.situacao(ana, '2026-11-04', ctx).disponivel);
+});
+
+function cenario() {
+  const turnos = [
+    { id: 't8', nome: '', entrada: '08:00:00', saida: '16:20:00', periodo: 'manha', ordem: 1, ativo: true },
+    { id: 't14', nome: 'Tarde', entrada: '14:00:00', saida: '22:20:00', periodo: 'tarde', ordem: 2, ativo: true },
+  ];
+  const grupos = [{ id: 'g1', nome: 'Fiscais', colunas: ['Horário'], pagina: 1, ordem: 1 }];
+  const colaboradores = [
+    { id: 'ana', nome: 'Ana', ativo: true },
+    { id: 'bia', nome: 'Bia', ativo: true },
+    { id: 'caio', nome: 'Caio', ativo: true },
+    { id: 'davi', nome: 'Davi', ativo: false },
+    { id: 'eva', nome: 'Eva', ativo: true },
+  ];
+  const regras = [
+    regraTurma,
+    { colaborador_id: 'bia', inicio: '2026-01-01', dias_fixos: [2] },
+    { colaborador_id: 'caio', inicio: '2026-01-01', dias_fixos: [2] },
+  ];
+  const padrao = {
+    turnos: { t8: [{ id: 'ana', nota: 'até 14h' }, { id: 'bia' }, { id: 'ana' }], t14: [{ id: 'davi' }] },
+    grupos: { g1: [{ id: 'eva', valores: { Horário: '07:00' } }] },
+  };
+  const feriados = [{ data: '2026-11-15', nome: 'Proclamação' }];
+  const afastamentos = [{ colaborador_id: 'eva', tipo: 'folga_extra', inicio: '2026-11-03', fim: '2026-11-03', feriado_ref: '2026-11-15' }];
+  return { turnos, grupos, colaboradores, regras, turmas: [turmaA], padrao, feriados, afastamentos };
+}
+
+test('gerar dia: aplica folgas, não duplica e explica o motivo', () => {
+  const ctx = cenario();
+  const dia = R.gerarDia('2026-11-03', ctx); // terça
+  assert.deepEqual(dia.turnos[0].pessoas.map((p) => p.id), ['ana'], 'Ana entra uma vez; Bia está de folga');
+  assert.equal(dia.turnos[0].pessoas[0].nota, 'até 14h');
+  assert.equal(dia.turnos[0].nome, '08:00 – 16:20');
+  assert.deepEqual(dia.turnos[1].pessoas, [], 'desativado não entra');
+  assert.deepEqual(dia.folgas.map((f) => f.id), ['bia', 'caio', 'eva'], 'inclui quem folga mesmo fora do padrão');
+  assert.ok(dia.folgas.every((f) => f.motivo.texto));
+  assert.match(dia.observacoes, /Eva: folga compensatória do feriado proclamação de 15\/11/i);
+  assert.equal(R.avisos(dia, ctx).filter((a) => a.bloqueia).length, 0);
+});
+
+test('gerar dia em feriado mantém os turnos e marca o feriado', () => {
+  const dia = R.gerarDia('2026-11-15', cenario());
+  assert.equal(dia.feriado.nome, 'Proclamação');
+  assert.ok(dia.turnos[0].pessoas.length > 0);
+});
+
+test('mover tira a pessoa de onde estava; duplicação gera aviso que bloqueia', () => {
+  const ctx = cenario();
+  let dia = R.gerarDia('2026-11-03', ctx);
+  dia = R.mover(dia, { id: 'bia', nome: 'Bia' }, { tipo: 'turno', id: 't14' });
+  assert.equal(dia.folgas.some((f) => f.id === 'bia'), false);
+  assert.equal(dia.turnos[1].pessoas[0].id, 'bia');
+  const av = R.avisos(dia, ctx);
+  assert.ok(av.some((a) => a.tipo === 'escalado_de_folga' && a.texto.includes('Bia')));
+
+  dia.grupos[0].linhas.push({ id: 'ana', nome: 'Ana', valores: {} });
+  const dup = R.avisos(dia, ctx).find((a) => a.tipo === 'duplicado');
+  assert.ok(dup?.bloqueia);
+  assert.match(dup.texto, /Ana aparece em mais de um lugar/);
+});
+
+test('aviso de pessoas disponíveis fora da escala', () => {
+  const ctx = cenario();
+  const dia = R.gerarDia('2026-11-04', ctx); // quarta: Bia, Caio e Eva disponíveis
+  const aviso = R.avisos(dia, ctx).find((a) => a.tipo === 'sem_lugar');
+  assert.match(aviso.texto, /Caio/);
+});
+
+test('padrão: ida e volta sem perder notas e valores', () => {
+  const ctx = cenario();
+  const c = R.padraoParaConteudo(ctx.padrao, ctx);
+  const p = R.conteudoParaPadrao(c);
+  assert.equal(p.turnos.t8[0].nota, 'até 14h');
+  assert.equal(p.grupos.g1[0].valores['Horário'], '07:00');
+});
+
+test('resumo em linguagem natural', () => {
+  assert.match(R.resumoRegra(regraTurma, [turmaA], '2026-11-02'), /Turma A: folga terça e quinta; domingo a cada 21 dias \(próximo: 22\/11\)/);
+  assert.match(R.resumoRegra({ dias_fixos: [1, 3] }, [], '2026-11-02'), /Folga fixa segunda e quarta/);
+  assert.match(R.resumoRegra(null, [], '2026-11-02'), /Sem regra/);
+});

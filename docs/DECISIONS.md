@@ -1,0 +1,28 @@
+# Decisões
+
+## D001 — Supabase direto com RLS, sem n8n
+- Data: 2026-12-05. Situação: adotada (escolha do usuário).
+- Decisão: o site fala com o Supabase (Auth + PostgREST); permissões nas políticas RLS e funções do banco.
+- Motivo: a versão anterior tinha 20 webhooks abertos sem autenticação; menos peças e segurança no banco.
+- Consequência: exige projeto Supabase novo e `js/config.js` com URL e chave pública.
+
+## D002 — Sem biblioteca supabase-js
+- Data: 2026-12-05. Situação: adotada.
+- Decisão: `js/api.js` usa `fetch` direto nos endpoints de Auth e REST.
+- Motivo: a biblioteca não estava disponível localmente e baixá-la exigiria aprovação; o uso necessário é pequeno. Zero dependência de produção e nenhum código de terceiros no site.
+- Consequência: renovação de sessão e tradução de erros implementadas em `api.js`; recursos avançados (tempo real, storage) não estão disponíveis sem nova decisão.
+
+## D003 — Modos unificados por regra individual
+- Data: 2026-12-05. Situação: adotada (escolha do usuário).
+- Decisão: uma escala por dia; o regime (5×2, fixo, ciclo) é da pessoa, não da escala.
+- Consequência: fim da tela de modos e dos cadastros/padrões duplicados. Fiscais e aprendizes viram "blocos extras" e seguem a regra de cada pessoa.
+
+## D004 — Rascunho e publicada na mesma linha, com versão
+- Data: 2026-12-05. Situação: adotada.
+- Decisão: tabela `escalas` com colunas `rascunho` e `publicada` e contador `versao`; gravação só por funções que exigem a versão vista.
+- Motivo: substitui a tabela separada de rascunhos e a releitura após salvar por uma garantia do próprio banco.
+
+## D005 — Primeiro usuário é administrador; demais aguardam
+- Data: 2026-12-05. Situação: adotada.
+- Decisão: gatilho cria o perfil; o primeiro vira `admin`, os seguintes `pendente` (sem acesso a dados) até liberação.
+- Consequência: criar a conta do responsável antes de divulgar o endereço.

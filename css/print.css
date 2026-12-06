@@ -1,0 +1,27 @@
+/* Escala impressa em A4. Só a área #impressao aparece no papel. */
+.area-impressao { --imp-fonte: 12px; --imp-pad: 4px; font-family: Arial, Helvetica, sans-serif; color: #000; }
+.area-impressao.imp-compacto { --imp-fonte: 11px; --imp-pad: 1.5px; }
+.area-impressao.imp-amplo { --imp-fonte: 13px; --imp-pad: 8px; }
+
+.imp-folha { font-size: var(--imp-fonte); font-weight: 700; text-transform: uppercase; border: 2px solid #000; padding: 6mm; }
+.imp-quebra { break-before: page; }
+.imp-topo { text-align: center; margin-bottom: 4mm; }
+.imp-topo h1 { font-size: 1.35em; margin: 0; }
+.imp-feriado { margin: 1mm 0 0; }
+.imp-tabela { width: 100%; border-collapse: collapse; margin-bottom: 3mm; break-inside: avoid; }
+.imp-tabela caption { text-align: left; font-size: 1.1em; padding-bottom: 1mm; }
+.imp-tabela th, .imp-tabela td { border: 1px solid #000; padding: var(--imp-pad) 6px; text-align: left; vertical-align: top; }
+.imp-tabela th { background: #e6e6e6; }
+.imp-horario { width: 28%; white-space: nowrap; }
+.imp-bloco { border: 1px solid #000; padding: var(--imp-pad) 6px; margin-bottom: 3mm; break-inside: avoid; }
+.imp-obs { white-space: pre-line; }
+.imp-lado-a-lado { display: flex; flex-wrap: wrap; gap: 4mm; align-items: flex-start; }
+.imp-lado-a-lado .imp-tabela { flex: 1 1 45%; width: auto; }
+
+@media print {
+  @page { size: A4; margin: 8mm; }
+  body { background: #fff; }
+  body > *:not(#impressao) { display: none !important; }
+  #impressao { display: block !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

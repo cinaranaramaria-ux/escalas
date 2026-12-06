@@ -1,0 +1,390 @@
+// Regras de negócio da escala. Funções puras: sem DOM, sem rede.
+// Toda decisão vem com um "motivo" em texto simples, para a tela poder explicar.
+
+// ───────────── Datas (sempre 'AAAA-MM-DD', sem fuso horário) ─────────────
+const DIA_MS = 86400000;
+export const NOMES_DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+export const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+export const NOMES_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+  'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const paraDias = (iso) => {
+  const [a, m, d] = iso.split('-').map(Number);
+  return Math.round(Date.UTC(a, m - 1, d) / DIA_MS);
+};
+const deDias = (n) => new Date(n * DIA_MS).toISOString().slice(0, 10);
+
+export const dataValida = (iso) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)
+  && deDias(paraDias(iso)) === iso;
+export const hojeISO = (agora = new Date()) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${agora.getFullYear()}-${p(agora.getMonth() + 1)}-${p(agora.getDate())}`;
+};
+export const somarDias = (iso, n) => deDias(paraDias(iso) + n);
+export const diffDias = (de, ate) => paraDias(ate) - paraDias(de);
+export const diaSemana = (iso) => (((paraDias(iso) + 4) % 7) + 7) % 7; // 1970-01-01 foi quinta
+export const dataBR = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
+export const dataBRCompleta = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '';
+export const dataPorExtenso = (iso) =>
+  `${NOMES_DIAS[diaSemana(iso)]}, ${Number(iso.slice(8, 10))} de ${NOMES_MESES[Number(iso.slice(5, 7)) - 1]}`;
+export const mesPorExtenso = (mes) => `${NOMES_MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+export const somarMeses = (mes, n) => {
+  const [a, m] = mes.split('-').map(Number);
+  const t = a * 12 + (m - 1) + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+};
+export function diasDoMes(mes) {
+  const lista = [];
+  for (let d = `${mes}-01`; d.startsWith(mes); d = somarDias(d, 1)) lista.push(d);
+  return lista;
+}
+const modulo = (a, n) => ((a % n) + n) % n;
+export const listaDias = (dias) => {
+  const nomes = [...dias].sort((a, b) => a - b).map((d) => NOMES_DIAS[d]);
+  return nomes.length <= 1 ? (nomes[0] || '') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+};
+
+// ───────────── Vigências ─────────────
+export function regraVigente(regras, colaboradorId, data) {
+  let escolhida = null;
+  for (const r of regras) {
+    if (r.colaborador_id !== colaboradorId || r.inicio > data) continue;
+    if (!escolhida || r.inicio > escolhida.inicio) escolhida = r;
+  }
+  return escolhida;
+}
+
+export function versaoTurma(turma, data) {
+  let escolhida = null;
+  for (const v of turma?.versoes || []) {
+    if (v.inicio > data) continue;
+    if (!escolhida || v.inicio > escolhida.inicio) escolhida = v;
+  }
+  // Antes da primeira versão, vale a mais antiga (evita turma "vazia" em datas passadas).
+  return escolhida || [...(turma?.versoes || [])].sort((a, b) => a.inicio.localeCompare(b.inicio))[0] || null;
+}
+
+// ───────────── Folgas ─────────────
+const domingoDeFolga = (base, domingo, intervalo) => modulo(diffDias(base, domingo), intervalo) === 0;
+
+/** Folga prevista pela regra da pessoa na data, ou null se trabalha. */
+export function folgaPorRegra(regra, turmas, data) {
+  if (!regra) return null;
+  const dia = diaSemana(data);
+  if (regra.turma_id) {
+    const turma = turmas.find((t) => t.id === regra.turma_id);
+    const v = versaoTurma(turma, data);
+    if (!turma || !v || !regra.ciclo_base) return null;
+    const intervalo = v.intervalo_domingo || 21;
+    if (dia === 0) {
+      return domingoDeFolga(regra.ciclo_base, data, intervalo)
+        ? { tipo: 'folga', texto: `Domingo de folga — ciclo de ${intervalo} dias (${turma.nome})` }
+        : null;
+    }
+    if (domingoDeFolga(regra.ciclo_base, somarDias(data, -dia), intervalo)) {
+      return dia === v.dia_mantido
+        ? { tipo: 'folga', texto: `Folga da ${turma.nome}. Nesta semana a pessoa folgou no domingo, então mantém só a ${NOMES_DIAS[dia]}` }
+        : null;
+    }
+    return v.dias.includes(dia)
+      ? { tipo: 'folga', texto: `Folga semanal da ${turma.nome} (${listaDias(v.dias)})` }
+      : null;
+  }
+  if ((regra.dias_fixos || []).includes(dia)) {
+    return { tipo: 'folga', texto: `Folga fixa de ${NOMES_DIAS[dia]}` };
+  }
+  if (regra.ciclo_base && regra.ciclo_intervalo) {
+    const d = diffDias(regra.ciclo_base, data);
+    if (d >= 0 && d % regra.ciclo_intervalo === 0) {
+      return { tipo: 'folga', texto: `Folga do ciclo — a cada ${regra.ciclo_intervalo} dias desde ${dataBRCompleta(regra.ciclo_base)}` };
+    }
+  }
+  return null;
+}
+
+export const TIPOS_AFASTAMENTO = {
+  ferias: 'Férias',
+  licenca: 'Licença',
+  atestado: 'Atestado',
+  folga_extra: 'Folga extra',
+};
+const PRIORIDADE_AFASTAMENTO = ['ferias', 'licenca', 'atestado', 'folga_extra'];
+
+export function afastamentoNaData(afastamentos, colaboradorId, data) {
+  const ativos = afastamentos.filter((a) => a.colaborador_id === colaboradorId && a.inicio <= data && a.fim >= data);
+  ativos.sort((a, b) => PRIORIDADE_AFASTAMENTO.indexOf(a.tipo) - PRIORIDADE_AFASTAMENTO.indexOf(b.tipo));
+  return ativos[0] || null;
+}
+
+function textoAfastamento(a, feriados) {
+  const nome = TIPOS_AFASTAMENTO[a.tipo];
+  const periodo = a.inicio === a.fim ? '' : ` (${dataBR(a.inicio)} a ${dataBR(a.fim)})`;
+  if (a.tipo === 'folga_extra' && a.feriado_ref) {
+    const f = feriados.find((x) => x.data === a.feriado_ref);
+    return `Folga compensatória do feriado ${f ? `${f.nome} ` : ''}de ${dataBR(a.feriado_ref)}`;
+  }
+  return `${nome}${periodo}${a.observacao ? ` — ${a.observacao}` : ''}`;
+}
+
+/**
+ * Situação de uma pessoa numa data.
+ * @returns {{disponivel: boolean, motivo: null | {tipo: string, texto: string}}}
+ */
+export function situacao(colaborador, data, ctx) {
+  if (!colaborador.ativo) return { disponivel: false, motivo: { tipo: 'inativo', texto: 'Cadastro desativado' } };
+  if (colaborador.contrato_ate && colaborador.contrato_ate < data) {
+    return { disponivel: false, motivo: { tipo: 'contrato', texto: `Contrato encerrado em ${dataBRCompleta(colaborador.contrato_ate)}` } };
+  }
+  const af = afastamentoNaData(ctx.afastamentos || [], colaborador.id, data);
+  if (af) return { disponivel: false, motivo: { tipo: af.tipo, texto: textoAfastamento(af, ctx.feriados || []) } };
+  const folga = folgaPorRegra(regraVigente(ctx.regras || [], colaborador.id, data), ctx.turmas || [], data);
+  if (folga) return { disponivel: false, motivo: folga };
+  return { disponivel: true, motivo: null };
+}
+
+/** Pessoa conta na equipe da data (ativa e com contrato vigente)? */
+const naEquipe = (c, data) => c.ativo && !(c.contrato_ate && c.contrato_ate < data);
+
+// ───────────── Resumos em linguagem natural ─────────────
+export function resumoRegra(regra, turmas, hoje) {
+  if (!regra) return 'Sem regra de folga — a pessoa não recebe folgas automáticas.';
+  if (regra.turma_id) {
+    const turma = turmas.find((t) => t.id === regra.turma_id);
+    const v = versaoTurma(turma, hoje);
+    if (!turma || !v) return 'Turma não encontrada.';
+    const prox = proximoDomingoDeFolga(regra.ciclo_base, v.intervalo_domingo || 21, hoje);
+    return `${turma.nome}: folga ${listaDias(v.dias)}; domingo a cada ${v.intervalo_domingo || 21} dias (próximo: ${dataBR(prox)}).`;
+  }
+  const partes = [];
+  if (regra.dias_fixos?.length) partes.push(`folga fixa ${listaDias(regra.dias_fixos)}`);
+  if (regra.ciclo_base && regra.ciclo_intervalo) {
+    const d = diffDias(regra.ciclo_base, hoje);
+    const prox = d <= 0 ? regra.ciclo_base : somarDias(hoje, modulo(-d, regra.ciclo_intervalo));
+    partes.push(`a cada ${regra.ciclo_intervalo} dias (próxima: ${dataBR(prox)})`);
+  }
+  if (!partes.length) return 'Sem folgas automáticas.';
+  const texto = partes.join('; ');
+  return texto[0].toUpperCase() + texto.slice(1) + '.';
+}
+
+function proximoDomingoDeFolga(base, intervalo, a_partir) {
+  let domingo = somarDias(a_partir, modulo(-diaSemana(a_partir), 7));
+  for (let i = 0; i < 60; i++, domingo = somarDias(domingo, 7)) {
+    if (domingoDeFolga(base, domingo, intervalo)) return domingo;
+  }
+  return null;
+}
+
+/** Previsão dia a dia (para a linha do tempo da ficha e o calendário). */
+export function previsao(colaborador, inicio, dias, ctx) {
+  const lista = [];
+  for (let i = 0; i < dias; i++) {
+    const data = somarDias(inicio, i);
+    lista.push({ data, ...situacao(colaborador, data, ctx) });
+  }
+  return lista;
+}
+
+// ───────────── Conteúdo da escala ─────────────
+// conteudo = {
+//   data, feriado: {nome}|null, observacoes,
+//   turnos: [{id, nome, entrada, saida, periodo, pessoas: [{id, nome, nota}]}],
+//   grupos: [{id, nome, colunas, pagina, linhas: [{id, nome, valores: {}}]}],
+//   folgas: [{id, nome, motivo: {tipo, texto}}],
+// }
+
+export const rotuloTurno = (t) => t.nome?.trim() || `${t.entrada.slice(0, 5)} – ${t.saida.slice(0, 5)}`;
+export const horarioTurno = (t) => `${t.entrada.slice(0, 5)} – ${t.saida.slice(0, 5)}`;
+
+const turnosAtivos = (turnos) => turnos.filter((t) => t.ativo !== false)
+  .sort((a, b) => a.ordem - b.ordem || a.entrada.localeCompare(b.entrada));
+const gruposOrdenados = (grupos) => [...grupos].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
+
+/** Estrutura vazia com os turnos e grupos atuais. */
+export function conteudoVazio(data, ctx) {
+  const feriado = (ctx.feriados || []).find((f) => f.data === data);
+  return {
+    data,
+    feriado: feriado ? { nome: feriado.nome } : null,
+    observacoes: '',
+    turnos: turnosAtivos(ctx.turnos || []).map((t) => ({
+      id: t.id, nome: rotuloTurno(t), entrada: t.entrada.slice(0, 5), saida: t.saida.slice(0, 5), periodo: t.periodo, pessoas: [],
+    })),
+    grupos: gruposOrdenados(ctx.grupos || []).map((g) => ({
+      id: g.id, nome: g.nome, colunas: [...(g.colunas || [])], pagina: g.pagina, linhas: [],
+    })),
+    folgas: [],
+  };
+}
+
+/**
+ * Gera a escala de um dia a partir do padrão.
+ * Quem está de folga, férias ou afastado não entra; aparece em "Folgas" com o motivo.
+ */
+export function gerarDia(data, ctx) {
+  const conteudo = conteudoVazio(data, ctx);
+  const porId = new Map((ctx.colaboradores || []).map((c) => [c.id, c]));
+  const usados = new Set();
+  const padrao = ctx.padrao || { turnos: {}, grupos: {} };
+  const situacoes = new Map();
+  const sit = (c) => {
+    if (!situacoes.has(c.id)) situacoes.set(c.id, situacao(c, data, ctx));
+    return situacoes.get(c.id);
+  };
+  const aceitar = (item) => {
+    const c = porId.get(item.id);
+    if (!c || usados.has(c.id) || !sit(c).disponivel) return null;
+    usados.add(c.id);
+    return c;
+  };
+
+  for (const turno of conteudo.turnos) {
+    for (const item of padrao.turnos?.[turno.id] || []) {
+      const c = aceitar(item);
+      if (c) turno.pessoas.push({ id: c.id, nome: c.nome, nota: item.nota || '' });
+    }
+  }
+  for (const grupo of conteudo.grupos) {
+    for (const item of padrao.grupos?.[grupo.id] || []) {
+      const c = aceitar(item);
+      if (c) grupo.linhas.push({ id: c.id, nome: c.nome, valores: { ...(item.valores || {}) } });
+    }
+  }
+
+  const notas = [];
+  for (const c of ctx.colaboradores || []) {
+    if (!naEquipe(c, data)) continue;
+    const s = sit(c);
+    if (s.disponivel) continue;
+    conteudo.folgas.push({ id: c.id, nome: c.nome, motivo: s.motivo });
+    if (s.motivo.texto.startsWith('Folga compensatória')) notas.push(`${c.nome}: ${s.motivo.texto.toLowerCase()}`);
+  }
+  conteudo.folgas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  conteudo.observacoes = notas.join('\n');
+  return conteudo;
+}
+
+/** Onde cada pessoa está na escala: Map id -> [{tipo, id, nome}] */
+export function locais(conteudo) {
+  const mapa = new Map();
+  const add = (pessoaId, local) => {
+    if (!mapa.has(pessoaId)) mapa.set(pessoaId, []);
+    mapa.get(pessoaId).push(local);
+  };
+  for (const t of conteudo.turnos) for (const p of t.pessoas) add(p.id, { tipo: 'turno', id: t.id, nome: t.nome });
+  for (const g of conteudo.grupos) for (const l of g.linhas) add(l.id, { tipo: 'grupo', id: g.id, nome: g.nome });
+  for (const f of conteudo.folgas) add(f.id, { tipo: 'folga', id: 'folga', nome: 'Folgas' });
+  return mapa;
+}
+
+const nomeNaEscala = (conteudo, id) => {
+  for (const t of conteudo.turnos) for (const p of t.pessoas) if (p.id === id) return p.nome;
+  for (const g of conteudo.grupos) for (const l of g.linhas) if (l.id === id) return l.nome;
+  for (const f of conteudo.folgas) if (f.id === id) return f.nome;
+  return '';
+};
+
+/**
+ * Avisos para o usuário resolver. Duplicações bloqueiam a publicação;
+ * os demais apenas informam.
+ */
+export function avisos(conteudo, ctx) {
+  const lista = [];
+  for (const [id, onde] of locais(conteudo)) {
+    if (onde.length > 1) {
+      lista.push({
+        tipo: 'duplicado', bloqueia: true, id,
+        texto: `${nomeNaEscala(conteudo, id)} aparece em mais de um lugar: ${onde.map((l) => l.nome).join(' e ')}. Deixe em um só.`,
+      });
+    }
+  }
+  const presentes = locais(conteudo);
+  const faltando = [];
+  const trabalhandoDeFolga = [];
+  for (const c of ctx.colaboradores || []) {
+    if (!naEquipe(c, conteudo.data)) continue;
+    const s = situacao(c, conteudo.data, ctx);
+    const onde = presentes.get(c.id) || [];
+    if (!onde.length && s.disponivel) faltando.push(c.nome);
+    if (!s.disponivel && onde.some((l) => l.tipo !== 'folga')) {
+      trabalhandoDeFolga.push(`${c.nome} (${s.motivo.texto.toLowerCase()})`);
+    }
+  }
+  if (trabalhandoDeFolga.length) {
+    lista.push({ tipo: 'escalado_de_folga', bloqueia: false, texto: `Escalados num dia em que estariam de folga: ${trabalhandoDeFolga.join(', ')}. Tudo certo se foi combinado.` });
+  }
+  if (faltando.length) {
+    lista.push({
+      tipo: 'sem_lugar', bloqueia: false,
+      texto: `Disponíveis e fora da escala: ${faltando.sort((a, b) => a.localeCompare(b, 'pt-BR')).join(', ')}.`,
+    });
+  }
+  return lista;
+}
+
+/**
+ * Coloca a pessoa num destino, tirando-a de qualquer outro lugar.
+ * destino: {tipo: 'turno'|'grupo'|'folga', id}
+ */
+export function mover(conteudo, pessoa, destino, motivoFolga) {
+  const novo = structuredClone(conteudo);
+  novo.turnos.forEach((t) => { t.pessoas = t.pessoas.filter((p) => p.id !== pessoa.id); });
+  novo.grupos.forEach((g) => { g.linhas = g.linhas.filter((l) => l.id !== pessoa.id); });
+  novo.folgas = novo.folgas.filter((f) => f.id !== pessoa.id);
+  if (destino.tipo === 'turno') {
+    novo.turnos.find((t) => t.id === destino.id)?.pessoas.push({ id: pessoa.id, nome: pessoa.nome, nota: '' });
+  } else if (destino.tipo === 'grupo') {
+    novo.grupos.find((g) => g.id === destino.id)?.linhas.push({ id: pessoa.id, nome: pessoa.nome, valores: {} });
+  } else if (destino.tipo === 'folga') {
+    novo.folgas.push({ id: pessoa.id, nome: pessoa.nome, motivo: motivoFolga || { tipo: 'manual', texto: 'Folga marcada manualmente nesta escala' } });
+    novo.folgas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+  return novo;
+}
+
+export function remover(conteudo, pessoaId) {
+  const novo = structuredClone(conteudo);
+  novo.turnos.forEach((t) => { t.pessoas = t.pessoas.filter((p) => p.id !== pessoaId); });
+  novo.grupos.forEach((g) => { g.linhas = g.linhas.filter((l) => l.id !== pessoaId); });
+  novo.folgas = novo.folgas.filter((f) => f.id !== pessoaId);
+  return novo;
+}
+
+// ───────────── Padrão da escala ─────────────
+// padrao = { turnos: {turnoId: [{id, nota}]}, grupos: {grupoId: [{id, valores}]} }
+
+export function padraoParaConteudo(padrao, ctx) {
+  const c = conteudoVazio('padrao', { ...ctx, feriados: [] });
+  const porId = new Map((ctx.colaboradores || []).map((x) => [x.id, x]));
+  for (const t of c.turnos) {
+    t.pessoas = (padrao?.turnos?.[t.id] || []).filter((i) => porId.has(i.id))
+      .map((i) => ({ id: i.id, nome: porId.get(i.id).nome, nota: i.nota || '' }));
+  }
+  for (const g of c.grupos) {
+    g.linhas = (padrao?.grupos?.[g.id] || []).filter((i) => porId.has(i.id))
+      .map((i) => ({ id: i.id, nome: porId.get(i.id).nome, valores: { ...(i.valores || {}) } }));
+  }
+  return c;
+}
+
+export function conteudoParaPadrao(conteudo) {
+  return {
+    turnos: Object.fromEntries(conteudo.turnos.map((t) => [t.id, t.pessoas.map((p) => ({ id: p.id, nota: p.nota || '' }))])),
+    grupos: Object.fromEntries(conteudo.grupos.map((g) => [g.id, g.linhas.map((l) => ({ id: l.id, valores: l.valores || {} }))])),
+  };
+}
+
+// ───────────── Primeiros passos ─────────────
+export function primeirosPassos(estado) {
+  const padrao = estado.padrao || {};
+  const pessoasNoPadrao = Object.values(padrao.turnos || {}).flat().length + Object.values(padrao.grupos || {}).flat().length;
+  const ativos = (estado.colaboradores || []).filter((c) => c.ativo);
+  const comRegra = new Set((estado.regras || []).map((r) => r.colaborador_id));
+  return [
+    { id: 'turnos', feito: (estado.turnos || []).length > 0, titulo: 'Cadastrar os turnos', texto: 'Os horários de trabalho, ex.: 08:00 – 16:20.', rota: '#/configurar/turnos' },
+    { id: 'equipe', feito: ativos.length > 0, titulo: 'Cadastrar a equipe', texto: 'Nome e função de cada colaborador.', rota: '#/equipe' },
+    { id: 'regras', feito: ativos.length > 0 && ativos.every((c) => comRegra.has(c.id)), titulo: 'Definir as regras de folga', texto: 'Dias fixos, ciclo ou turma 5×2 de cada pessoa.', rota: '#/equipe' },
+    { id: 'padrao', feito: pessoasNoPadrao > 0, titulo: 'Montar o padrão da escala', texto: 'Quem trabalha em cada turno num dia comum.', rota: '#/configurar/padrao' },
+    { id: 'gerar', feito: !!estado.temEscalaPublicada, titulo: 'Gerar e publicar o mês', texto: 'O sistema aplica as folgas e monta cada dia.', rota: '#/calendario' },
+  ];
+}

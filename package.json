@@ -1,0 +1,15 @@
+{
+  "name": "escalas-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/servidor.mjs 5180",
+    "test": "node --test tests/regras.test.mjs && node tests/ui.test.mjs",
+    "test:regras": "node --test tests/regras.test.mjs",
+    "test:ui": "node tests/ui.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

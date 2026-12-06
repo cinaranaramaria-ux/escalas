@@ -1,0 +1,182 @@
+// Testes de interface no navegador (Chrome headless) usando o modo demonstração.
+// Toda requisição que não seja do servidor local é bloqueada e faz o teste falhar.
+// Uso: node tests/ui.test.mjs   (requer Playwright acessível via NODE_PATH e Google Chrome)
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { iniciarServidor } from '../scripts/servidor.mjs';
+import { diaSemana, hojeISO, somarDias } from '../js/regras.js';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const PORTA = 5181;
+const BASE = `http://127.0.0.1:${PORTA}`;
+mkdirSync('tests/artifacts', { recursive: true });
+
+const servidor = await iniciarServidor(PORTA);
+const navegador = await chromium.launch({ channel: 'chrome', headless: true });
+const externos = [];
+const errosConsole = [];
+let falhas = 0;
+
+async function novaPagina(viewport = { width: 1280, height: 860 }) {
+  const contexto = await navegador.newContext({ viewport, locale: 'pt-BR' });
+  await contexto.route('**/*', (rota) => {
+    const url = rota.request().url();
+    if (url.startsWith(BASE) || url.startsWith('data:')) return rota.continue();
+    externos.push(url);
+    return rota.abort();
+  });
+  const pagina = await contexto.newPage();
+  pagina.on('pageerror', (e) => errosConsole.push(e.message));
+  pagina.on('console', (m) => { if (m.type() === 'error') errosConsole.push(m.text()); });
+  pagina.on('dialog', (d) => d.dismiss());
+  return pagina;
+}
+
+async function caso(nome, fn) {
+  try { await fn(); console.log(`OK: ${nome}`); } catch (e) { falhas++; console.error(`FALHOU: ${nome}\n  ${e.message.split('\n').slice(0, 6).join('\n  ')}`); }
+}
+
+const hoje = hojeISO();
+const terca = somarDias(hoje, ((2 - diaSemana(hoje)) + 7) % 7 || 7); // próxima terça
+
+await caso('primeiro acesso sem dados mostra os primeiros passos e estados que ensinam', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo=vazio`);
+  await p.getByRole('heading', { name: 'Primeiros passos' }).waitFor();
+  await p.getByText('0 de 5').waitFor();
+  await p.goto(`${BASE}/?demo=vazio#/equipe`);
+  await p.getByText('Nenhuma pessoa cadastrada').waitFor();
+  await p.goto(`${BASE}/?demo=vazio#/configurar/turnos`);
+  await p.getByText('Nenhum turno ainda').waitFor();
+  await p.context().close();
+});
+
+await caso('gerar, explicar folga, publicar e montar impressão A4', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/dia/${terca}`);
+  await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+  await p.getByText('Rascunho — ainda não publicado').waitFor();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  // Terça: alguém da Turma A está de folga e o motivo é explicado.
+  const folgas = p.getByRole('list', { name: 'Pessoas de folga' });
+  await folgas.getByRole('button').first().click();
+  await p.getByText('Por que está de folga?').waitFor();
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Publicar' }).click();
+  await p.getByText('Publicada', { exact: true }).waitFor();
+  await p.locator('#conteudo').getByRole('button', { name: 'Imprimir' }).waitFor();
+  assert.equal(await p.getByRole('button', { name: 'Adicionar pessoa' }).count(), 0, 'publicada fica somente leitura');
+  await p.evaluate(async (data) => {
+    const m = await import('/js/impressao.js');
+    const linhas = await window.__escalasDemo.listar('escalas', { filtro: { data } });
+    m.montarImpressao(linhas[0].publicada, 'normal');
+  }, terca);
+  await p.emulateMedia({ media: 'print' });
+  const pdf = await p.pdf({ format: 'A4', path: 'tests/artifacts/escala.pdf' });
+  const paginas = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  assert.equal(paginas, 2, 'turnos na primeira folha e bloco Jovem Aprendiz na segunda');
+  await p.context().close();
+});
+
+await caso('adicionar pessoa que já está em outro turno pede confirmação e move sem duplicar', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/dia/${somarDias(terca, 1)}`);
+  await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  const bloco = p.getByRole('region', { name: '14:00 – 22:20' });
+  await bloco.getByRole('button', { name: 'Adicionar pessoa' }).click();
+  const dlg = p.getByRole('dialog');
+  await dlg.getByRole('button', { name: /Ana Souza/ }).click(); // Turma A trabalha na quarta, no turno das 08:00
+  await p.getByRole('dialog', { name: 'Mover pessoa?' }).getByRole('button', { name: 'Mover' }).click();
+  await bloco.getByText('Ana Souza').waitFor();
+  assert.equal(await p.getByRole('region', { name: '08:00 – 16:20' }).getByText('Ana Souza').count(), 0);
+  assert.equal(await p.locator('.aviso-erro').count(), 0, 'sem aviso de duplicação');
+  await p.context().close();
+});
+
+await caso('conflito de edição pergunta qual versão manter; queda de rede guarda no aparelho', async () => {
+  const p = await novaPagina();
+  const data = somarDias(terca, 2);
+  await p.goto(`${BASE}/?demo#/dia/${data}`);
+  await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  // Outra pessoa salva o mesmo dia.
+  await p.evaluate(async (d) => {
+    const api = window.__escalasDemo;
+    const [linha] = await api.listar('escalas', { filtro: { data: d } });
+    await api.rpc('salvar_rascunho', { p_data: d, p_conteudo: linha.rascunho, p_versao: linha.versao });
+  }, data);
+  await p.getByRole('textbox', { name: /Aparecem na impressão/ }).fill('Inventário às 7h');
+  await p.getByRole('heading', { name: 'Este dia foi alterado por outra pessoa' }).waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Manter a minha' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  // Sem conexão.
+  await p.evaluate(() => window.__escalasDemo.simularFalha('rede'));
+  await p.getByRole('textbox', { name: /Aparecem na impressão/ }).fill('Inventário às 8h');
+  await p.getByText(/Sem conexão\. Suas alterações estão guardadas neste aparelho/).waitFor({ timeout: 5000 });
+  assert.ok(await p.evaluate((d) => localStorage.getItem(`escalas.backup.${d}`), data));
+  await p.getByRole('button', { name: 'Tentar de novo' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  await p.context().close();
+});
+
+await caso('cadastrar pessoa com dias fixos mostra a regra em linguagem simples', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/equipe`);
+  await p.getByRole('button', { name: 'Nova pessoa' }).click();
+  const dlg = p.getByRole('dialog', { name: 'Nova pessoa' });
+  await dlg.getByLabel('Nome').fill('Zeca Teste');
+  await dlg.getByText('Dias fixos', { exact: true }).click();
+  await dlg.getByRole('button', { name: 'segunda' }).click();
+  await dlg.getByText('Folga fixa segunda.').waitFor();
+  await dlg.getByRole('button', { name: 'Cadastrar' }).click();
+  await p.getByRole('dialog', { name: 'Zeca Teste' }).waitFor();
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: /Zeca Teste.*Folga fixa segunda/ }).waitFor();
+  await p.context().close();
+});
+
+await caso('usuário de leitura só consulta: sem Configurar e sem edição', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/calendario`);
+  await p.getByRole('button', { name: 'Gerar mês' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /Publicar \d+ dias?/ }).click();
+  await p.getByText(/Mês publicado/).waitFor();
+  await p.evaluate(async () => {
+    const api = window.__escalasDemo;
+    await api.inserir('perfis', { user_id: 'outro', email: 'outro@exemplo.local', nome: 'Outro', papel: 'admin' });
+    await api.atualizar('perfis', 'demo', { papel: 'leitura' });
+  });
+  await p.goto(`${BASE}/?demo&r=2#/dia/${hoje}`);
+  await p.getByText('Publicada', { exact: true }).waitFor();
+  assert.equal(await p.getByRole('link', { name: /Configurar/ }).count(), 0);
+  assert.equal(await p.getByRole('button', { name: 'Editar' }).count(), 0);
+  await p.locator('#conteudo').getByRole('button', { name: 'Imprimir' }).waitFor();
+  await p.context().close();
+});
+
+for (const largura of [360, 390, 768, 1280]) {
+  await caso(`sem rolagem horizontal em ${largura}px em todas as telas`, async () => {
+    const p = await novaPagina({ width: largura, height: 800 });
+    await p.goto(`${BASE}/?demo`);
+    await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+    await p.getByText(/Rascunho salvo às/).waitFor();
+    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/feriados', '#/ajuda']) {
+      await p.evaluate((r) => { location.hash = r; }, rota);
+      await p.waitForTimeout(250);
+      const excesso = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(excesso <= 0, `${rota} transborda ${excesso}px`);
+    }
+    await p.screenshot({ path: `tests/artifacts/dia-${largura}.png`, fullPage: false });
+    await p.context().close();
+  });
+}
+
+await navegador.close();
+servidor.close();
+if (externos.length) { falhas++; console.error('FALHOU: requisições externas bloqueadas:', externos); }
+if (errosConsole.length) { falhas++; console.error('FALHOU: erros no console:', errosConsole); }
+console.log(falhas ? `\n${falhas} falha(s).` : '\nPASSOU: interface no modo demonstração. Nenhuma chamada externa.');
+process.exit(falhas ? 1 : 0);
