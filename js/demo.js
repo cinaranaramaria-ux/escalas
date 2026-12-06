@@ -46,7 +46,7 @@ export function dadosDemonstracao(hoje = hojeISO()) {
     { id: id('r-iris'), colaborador_id: id('iris'), inicio, turma_id: null, dias_fixos: [0, 6], ciclo_base: null, ciclo_intervalo: null },
   ];
   const afastamentos = [
-    { id: id('a1'), colaborador_id: id('fabio'), tipo: 'ferias', inicio: somarDias(hoje, 3), fim: somarDias(hoje, 17), feriado_ref: null, observacao: '' },
+    { id: id('a1'), colaborador_id: id('fabio'), tipo: 'ferias', inicio: somarDias(hoje, 1), fim: somarDias(hoje, 15), feriado_ref: null, observacao: '' },
   ];
   const feriados = [
     { data: `${ano}-12-25`, nome: 'Natal' },

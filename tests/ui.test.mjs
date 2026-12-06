@@ -87,6 +87,14 @@ await caso('gerar, explicar folga, publicar e montar impressão A4', async () =>
   assert.match(texto, /12:00 – 13:00/, 'intervalo do turno na coluna própria');
   assert.match(texto, /BRUNO LIMA \(SAÍDA 15H\)/, 'nota que não é horário fica ao lado do nome');
   assert.match(texto, /QUANTIDADE DE FISCAIS1 PELA MANHÃ1 PELA TARDE\/NOITE/);
+  // Férias não entram em FOLGAS (a demonstração tem alguém de férias de amanhã até 15 dias).
+  const ferias = await p.evaluate(async (data) => {
+    const linhas = await window.__escalasDemo.listar('escalas', { filtro: { data } });
+    return linhas[0].publicada.folgas.filter((f) => f.motivo.tipo === 'ferias').map((f) => f.nome.toLocaleUpperCase('pt-BR'));
+  }, terca);
+  const quadroFolgas = await p.locator('#impressao .sheet-aside-block').last().textContent();
+  assert.ok(ferias.length, 'a escala de teste tem alguém de férias');
+  for (const nome of ferias) assert.ok(!quadroFolgas.includes(nome), `${nome} está de férias e não deve sair em FOLGAS`);
   const gabi = await p.locator('#impressao tr', { hasText: 'GABRIELA REIS' }).evaluate((tr) => getComputedStyle(tr).color);
   assert.equal(gabi, 'rgb(0, 112, 192)', 'cor da pessoa no nome');
   const verde = await p.locator('#impressao .exhdr').first().evaluate((th) => getComputedStyle(th).backgroundColor);

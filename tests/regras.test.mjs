@@ -155,3 +155,14 @@ test('resumo em linguagem natural', () => {
   assert.match(R.resumoRegra({ dias_fixos: [1, 3] }, [], '2026-11-02'), /Folga fixa segunda e quarta/);
   assert.match(R.resumoRegra(null, [], '2026-11-02'), /Sem regra/);
 });
+
+test('férias ficam fora das folgas do dia', async () => {
+  const { folgasDoDia, feriasDoDia } = await import('../js/regras.js');
+  const c = { folgas: [
+    { id: 'a', nome: 'Ana', motivo: { tipo: 'turma', texto: 'Folga da turma' } },
+    { id: 'b', nome: 'Bia', motivo: { tipo: 'ferias', texto: 'Férias' } },
+    { id: 'c', nome: 'Caio', motivo: { tipo: 'atestado', texto: 'Atestado' } },
+  ] };
+  assert.deepEqual(folgasDoDia(c).map((f) => f.id), ['a', 'c']);
+  assert.deepEqual(feriasDoDia(c).map((f) => f.id), ['b']);
+});

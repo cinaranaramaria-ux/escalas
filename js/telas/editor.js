@@ -1,5 +1,5 @@
 // Editor da escala, usado na Escala do dia e no Padrão da escala.
-import { horarioTurno, locais, mover, remover, situacao } from '../regras.js';
+import { feriasDoDia, folgasDoDia, horarioTurno, locais, mover, remover, situacao } from '../regras.js';
 import { ctx, estado } from '../store.js';
 import { botao, botaoIcone, campo, confirmar, dialogo, escolherAcao, h, icone, limpar } from '../ui.js';
 
@@ -211,17 +211,24 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
 
   function blocoFolgas() {
     const local = { tipo: 'folga', id: 'folga', nome: 'Folgas' };
+    const folgas = folgasDoDia(atual);
+    const ferias = feriasDoDia(atual);
     const lista = destinoSoltar(h('ul', { class: 'pessoas', 'aria-label': 'Pessoas de folga' },
-      atual.folgas.length ? atual.folgas.map((f) => h('li', null, chipPessoa(f, local, {
+      folgas.length ? folgas.map((f) => h('li', null, chipPessoa(f, local, {
         classe: ['pessoa-folga', `tipo-${f.motivo?.tipo || 'folga'}`], nota: f.motivo?.texto, clicavel: true, aoClicar: () => explicarFolga(f),
       }))) : h('li', { class: 'vazio-bloco' }, 'Ninguém de folga.')), local);
     return h('section', { class: 'cartao bloco-escala bloco-largo', 'aria-label': 'Folgas e ausências' },
       h('header', { class: 'cartao-topo' },
         icone('folga'),
         h('h3', null, 'Folgas e ausências'),
-        h('span', { class: 'contagem' }, String(atual.folgas.length))),
+        h('span', { class: 'contagem' }, String(folgas.length))),
       h('p', { class: 'dica', style: { padding: '8px 16px 0' } }, 'Toque em um nome para ver por que a pessoa está de folga.'),
       lista,
+      ferias.length ? h('div', { class: 'linha-ferias' },
+        h('strong', null, 'De férias '), h('small', null, '(não contam como folga nem saem na impressão)'),
+        h('ul', { class: 'pessoas', 'aria-label': 'Pessoas de férias' }, ferias.map((f) => h('li', null, chipPessoa(f, local, {
+          classe: ['pessoa-folga', 'tipo-ferias'], nota: f.motivo?.texto, clicavel: true, aoClicar: () => explicarFolga(f),
+        }))))) : null,
       editavel ? botao('Marcar folga', { icone: 'mais', class: 'adicionar btn-pequeno', aoClicar: () => adicionar(local) }) : null);
   }
 

@@ -264,6 +264,11 @@ export function gerarDia(data, ctx) {
   return conteudo;
 }
 
+/** Férias não contam como folga do dia: ficam fora da lista de folgas e da impressão. */
+export const deFerias = (f) => f.motivo?.tipo === 'ferias';
+export const folgasDoDia = (conteudo) => conteudo.folgas.filter((f) => !deFerias(f));
+export const feriasDoDia = (conteudo) => conteudo.folgas.filter(deFerias);
+
 /** Onde cada pessoa está na escala: Map id -> [{tipo, id, nome}] */
 export function locais(conteudo) {
   const mapa = new Map();

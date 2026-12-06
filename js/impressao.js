@@ -1,6 +1,6 @@
 // Monta a versão impressa (A4) de uma escala publicada e abre a impressão do navegador.
 // Dois modelos: "Clássico" (igual à folha da versão antiga) e "Novo" (mais enxuto).
-import { dataPorExtenso, diaSemana } from './regras.js';
+import { dataPorExtenso, diaSemana, folgasDoDia } from './regras.js';
 import { h, limpar } from './ui.js';
 
 export const TAMANHOS = {
@@ -46,7 +46,7 @@ function folhasNovo(conteudo) {
           h('td', null, nomesTurno(t)))))),
       pag1.map(tabelaGrupo),
       h('div', { class: 'imp-bloco' }, h('strong', null, 'Folgas e ausências: '),
-        conteudo.folgas.map((f) => f.nome).join(' · ') || '—'),
+        folgasDoDia(conteudo).map((f) => f.nome).join(' · ') || '—'),
       conteudo.observacoes ? h('div', { class: 'imp-bloco imp-obs' }, h('strong', null, 'Observações: '), conteudo.observacoes) : null),
     pag2.length ? h('section', { class: 'imp-folha imp-quebra' },
       h('header', { class: 'imp-topo' }, h('h1', null, `Escala — ${dataPorExtenso(conteudo.data)} (continuação)`)),
@@ -137,7 +137,7 @@ function folhasClassico(conteudo, cores) {
     return tabelaPessoas(g.nome, pessoas.map((p) => ({ ...p, cor: cor(p.id) })), 'sheet-fiscais');
   });
 
-  const nomesFolga = [...new Set(conteudo.folgas.map((f) => maiusc(f.nome)))];
+  const nomesFolga = [...new Set(folgasDoDia(conteudo).map((f) => maiusc(f.nome)))];
   const quadro = (titulo, linhas) => h('tbody', { class: 'sheet-aside-block' },
     h('tr', null, h('th', { class: 'exhdr' }, titulo)),
     h('tr', null, h('td', null, linhas.flatMap((l, i) => (i ? [h('br'), l] : [l])))));

@@ -506,3 +506,8 @@ button.item-lista:hover { background: var(--superficie-2); }
 .miniatura-novo i:nth-child(1) { background: #e6e6e6; }
 .miniatura-novo i:nth-child(2), .miniatura-novo i:nth-child(3) { background: #fff; }
 .campo-cor { width: 64px; height: 40px; padding: 2px; }
+
+/* Férias: separadas das folgas no dia. */
+.linha-ferias { padding: 8px 16px 0; border-top: 1px dashed var(--borda); margin-top: 8px; }
+.linha-ferias small { color: var(--texto-2); }
+.linha-ferias .pessoas { padding: 6px 0 0; }

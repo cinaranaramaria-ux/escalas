@@ -1,5 +1,5 @@
 // Calendário do mês: situação de cada dia, folgas de uma pessoa e geração do mês.
-import { DIAS_CURTOS, diaSemana, diasDoMes, gerarDia, hojeISO, mesPorExtenso, situacao, somarMeses } from '../regras.js';
+import { DIAS_CURTOS, diaSemana, diasDoMes, folgasDoDia, gerarDia, hojeISO, mesPorExtenso, situacao, somarMeses } from '../regras.js';
 import { carregarTudo, ctx, escalasEntre, estado, podeEditar } from '../store.js';
 import { aviso, botao, botaoIcone, campo, comoFunciona, dialogo, h, limpar, mostrarErro, notificar } from '../ui.js';
 
@@ -64,7 +64,7 @@ export async function tela(raiz, [param]) {
 
   function celulaEquipe(data, linha) {
     const conteudo = conteudoDoDia(linha);
-    const folgas = conteudo ? conteudo.folgas.length : gerarDia(data, ctx()).folgas.length;
+    const folgas = folgasDoDia(conteudo || gerarDia(data, ctx())).length;
     const texto = folgas ? `${folgas} de folga${conteudo ? '' : ' (previsto)'}` : '';
     return {
       marcas: [folgas ? h('span', { class: 'cal-info', title: texto },

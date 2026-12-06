@@ -18,3 +18,7 @@
 - Turno ganha "Intervalo" e pessoa ganha "Cor na impressão clássica" (migração `004_impressao_classica.sql`). O site só envia esses campos quando preenchidos, então funciona antes da migração.
 - Horário diferente na nota da pessoa ("10:00 – 16:00 · int. 13:00", "entra 09:00", "sai 15:00") vai para as colunas; o resto da nota fica ao lado do nome.
 - Validação: teste de interface confere estrutura, cores, intervalo, contagem de fiscais e PDF de 2 folhas nos dois modelos; PDF clássico conferido visualmente.
+
+## 2026-12-06 — Férias fora das folgas
+- Quem está de férias não entra na lista de folgas nem na contagem do calendário e não sai na impressão (nos dois modelos). No dia, aparece numa linha separada "De férias", com o motivo. Vale também para dias já publicados (filtro na exibição).
+- Validação: teste de regra e teste de interface que confere a impressão com alguém de férias.
