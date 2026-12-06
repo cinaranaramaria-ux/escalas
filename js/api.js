@@ -20,6 +20,8 @@ const MENSAGENS = {
   email_nao_confirmado: 'Confirme seu e-mail antes de entrar: abra a mensagem que enviamos e clique no link.',
   conta_existe: 'Já existe uma conta com este e-mail. Use "Entrar" ou "Esqueci a senha".',
   limite_email: 'Muitos e-mails enviados em pouco tempo. Aguarde alguns minutos e tente de novo.',
+  senha_fraca: 'Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.',
+  mesma_senha: 'A nova senha precisa ser diferente da anterior.',
   duplicado: 'Já existe um registro com esses dados.',
   em_uso: 'Este item está em uso e não pode ser excluído.',
   validacao: 'Algum dado está fora do formato esperado.',
@@ -85,6 +87,8 @@ export function criarApiSupabase({ url, chave, fetch: f = globalThis.fetch.bind(
         if (dados?.error_code === 'email_not_confirmed') throw erro('email_nao_confirmado');
         if (dados?.error_code === 'user_already_exists') throw erro('conta_existe');
         if (dados?.error_code === 'over_email_send_rate_limit') throw erro('limite_email');
+        if (dados?.error_code === 'weak_password') throw erro('senha_fraca');
+        if (dados?.error_code === 'same_password') throw erro('mesma_senha');
         if (resp.status === 400 || resp.status === 401) throw erro('login', dados?.msg || dados?.error_description);
         throw erro('desconhecido', dados?.msg || `HTTP ${resp.status}`);
       }
@@ -137,7 +141,8 @@ export function criarApiSupabase({ url, chave, fetch: f = globalThis.fetch.bind(
       return this.sessaoAtual();
     },
     async cadastrar(email, senha, nome) {
-      const d = await http('/auth/v1/signup', { metodo: 'POST', corpo: { email, password: senha, data: { nome } }, autenticado: false });
+      const volta = encodeURIComponent(location.origin + location.pathname);
+      const d = await http(`/auth/v1/signup?redirect_to=${volta}`, { metodo: 'POST', corpo: { email, password: senha, data: { nome } }, autenticado: false });
       if (d?.access_token) {
         gravarSessao(comExpiracao(d, true));
         return { confirmarEmail: false };
@@ -145,7 +150,33 @@ export function criarApiSupabase({ url, chave, fetch: f = globalThis.fetch.bind(
       return { confirmarEmail: true };
     },
     async recuperarSenha(email) {
-      await http('/auth/v1/recover', { metodo: 'POST', corpo: { email }, autenticado: false });
+      const volta = encodeURIComponent(location.origin + location.pathname);
+      await http(`/auth/v1/recover?redirect_to=${volta}`, { metodo: 'POST', corpo: { email }, autenticado: false });
+    },
+    /**
+     * Links de e-mail (confirmar conta, recuperar senha) voltam com os dados no endereço:
+     * #access_token=...&refresh_token=...&type=recovery  ou  #error=...&error_description=...
+     * Guarda a sessão, limpa o endereço e diz o que aconteceu.
+     */
+    async consumirRetornoDoEmail() {
+      const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+      if (!p.has('access_token') && !p.has('error')) return null;
+      history.replaceState(null, '', location.pathname + location.search);
+      if (p.has('error')) return { erro: p.get('error_code') === 'otp_expired' ? 'O link do e-mail expirou ou já foi usado. Peça um novo.' : (p.get('error_description') || 'Link inválido.') };
+      const token = p.get('access_token');
+      let usuario;
+      try {
+        const r = await f(`${base}/auth/v1/user`, { headers: { apikey: chave, Authorization: `Bearer ${token}` } });
+        if (!r.ok) return { erro: 'O link do e-mail expirou ou já foi usado. Peça um novo.' };
+        usuario = await r.json();
+      } catch { return { erro: MENSAGENS.rede }; }
+      gravarSessao(comExpiracao({
+        access_token: token, refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600, user: usuario,
+      }, false));
+      return { tipo: p.get('type') || 'signup' };
+    },
+    async definirSenha(senha) {
+      await http('/auth/v1/user', { metodo: 'PUT', corpo: { password: senha } });
     },
     async sair() {
       try { if (sessao ?? lerSessao()) await http('/auth/v1/logout', { metodo: 'POST' }); } catch { /* sai mesmo offline */ }
@@ -228,6 +259,8 @@ export function criarApiMemoria({ dados, armazenamento = globalThis.sessionStora
     async entrar() { return this.sessaoAtual(); },
     async cadastrar() { return { confirmarEmail: false }; },
     async recuperarSenha() {},
+    async consumirRetornoDoEmail() { return null; },
+    async definirSenha() {},
     async sair() {},
 
     async listar(tabela, { filtro, ordem, limite } = {}) {

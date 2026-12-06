@@ -8,7 +8,7 @@ function entrarNaDemonstracao() {
   location.href = `${location.pathname}?demo`;
 }
 
-export function telaLogin(raiz, aoEntrar) {
+export function telaLogin(raiz, aoEntrar, erroInicial) {
   let modo = 'entrar'; // entrar | criar | recuperar
   const cartao = h('form', { class: 'cartao cartao-login', novalidate: true });
   limpar(raiz, h('div', { class: 'tela-login' }, cartao));
@@ -74,7 +74,34 @@ export function telaLogin(raiz, aoEntrar) {
       h('p', { class: 'dica', style: { textAlign: 'center' } }, 'A demonstração não grava nada no servidor.'));
     (configurado ? (modo === 'criar' ? nome : email) : cartao.querySelector('button'))?.focus();
   };
-  desenhar();
+  desenhar(erroInicial ? aviso('erro', erroInicial) : null);
+}
+
+/** Aberta pelo link "Esqueci a senha" do e-mail. */
+export function telaNovaSenha(raiz, aoConcluir) {
+  const senha = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8, required: true });
+  const repetir = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8, required: true });
+  const area = h('div', { 'aria-live': 'polite' });
+  const enviar = botao('Salvar nova senha', { tipo: 'primario', type: 'submit', class: 'btn-bloco' });
+  const form = h('form', {
+    class: 'cartao cartao-login', novalidate: true,
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (senha.value.length < 8) return limpar(area, aviso('erro', 'A senha precisa ter pelo menos 8 caracteres.'));
+      if (senha.value !== repetir.value) return limpar(area, aviso('erro', 'As duas senhas não são iguais.'));
+      enviar.disabled = true;
+      try {
+        await estado.api.definirSenha(senha.value);
+        aoConcluir();
+      } catch (e) {
+        limpar(area, aviso('erro', e.message));
+        enviar.disabled = false;
+      }
+    },
+  }, marca(), h('p', { class: 'subtitulo' }, 'Crie uma nova senha para entrar.'),
+  campo('Nova senha', senha, 'Mínimo de 8 caracteres.'), campo('Repita a nova senha', repetir), area, enviar);
+  limpar(raiz, h('div', { class: 'tela-login' }, form));
+  senha.focus();
 }
 
 export function telaPendente(raiz, aoAtualizar) {

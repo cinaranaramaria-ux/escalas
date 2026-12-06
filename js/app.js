@@ -1,7 +1,7 @@
 // Inicialização, sessão, navegação e rotas.
 import { carregarTudo, estado, iniciarApi, modoDemo, podeEditar, sairDemo } from './store.js';
 import { botao, h, icone, limpar, mostrarErro, escolherAcao } from './ui.js';
-import { telaLogin, telaPendente } from './telas/login.js';
+import { telaLogin, telaNovaSenha, telaPendente } from './telas/login.js';
 
 const TELAS = {
   dia: () => import('./telas/dia.js'),
@@ -34,6 +34,8 @@ window.addEventListener('beforeunload', (e) => {
 
 async function iniciar() {
   iniciarApi();
+  const retorno = await estado.api.consumirRetornoDoEmail();
+  if (retorno?.tipo === 'recovery') { app.removeAttribute('aria-busy'); return telaNovaSenha(app, iniciar); }
   try {
     estado.sessao = await estado.api.sessaoAtual();
   } catch (e) {
@@ -47,7 +49,7 @@ async function iniciar() {
     }
   }
   app.removeAttribute('aria-busy');
-  if (!estado.sessao) return telaLogin(app, iniciar);
+  if (!estado.sessao) return telaLogin(app, iniciar, retorno?.erro);
   if (estado.sessao.perfil.papel === 'pendente') return telaPendente(app, iniciar);
   try {
     await carregarTudo();
