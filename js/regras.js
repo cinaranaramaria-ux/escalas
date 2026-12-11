@@ -200,6 +200,16 @@ const turnosAtivos = (turnos) => turnos.filter((t) => t.ativo !== false)
   .sort((a, b) => a.ordem - b.ordem || a.entrada.localeCompare(b.entrada));
 const gruposOrdenados = (grupos) => [...grupos].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
 
+/** O turno com o horário que vale na data: no domingo, usa o horário de domingo se houver. */
+export function turnoNaData(t, data) {
+  if (!t.domingo_entrada || !t.domingo_saida || !dataValida(data) || diaSemana(data) !== 0) return t;
+  return { ...t, entrada: t.domingo_entrada, saida: t.domingo_saida, intervalo: t.domingo_intervalo || t.intervalo || '' };
+}
+
+/** Texto do horário de domingo do turno, ou '' se for igual aos outros dias. */
+export const horarioDomingo = (t) => (t.domingo_entrada && t.domingo_saida
+  ? `Domingo ${t.domingo_entrada.slice(0, 5)} – ${t.domingo_saida.slice(0, 5)}` : '');
+
 /** Estrutura vazia com os turnos e grupos atuais. */
 export function conteudoVazio(data, ctx) {
   const feriado = (ctx.feriados || []).find((f) => f.data === data);
@@ -207,7 +217,7 @@ export function conteudoVazio(data, ctx) {
     data,
     feriado: feriado ? { nome: feriado.nome } : null,
     observacoes: '',
-    turnos: turnosAtivos(ctx.turnos || []).map((t) => ({
+    turnos: turnosAtivos(ctx.turnos || []).map((t) => turnoNaData(t, data)).map((t) => ({
       id: t.id, nome: rotuloTurno(t), entrada: t.entrada.slice(0, 5), saida: t.saida.slice(0, 5), periodo: t.periodo, intervalo: t.intervalo || '', pessoas: [],
     })),
     grupos: gruposOrdenados(ctx.grupos || []).map((g) => ({

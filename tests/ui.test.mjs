@@ -187,6 +187,28 @@ await caso('usuário de leitura só consulta: sem Configurar e sem edição', as
   await p.context().close();
 });
 
+await caso('turno com horário diferente no domingo: cadastro e escala de domingo', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/configurar/turnos`);
+  await p.getByText('Domingo 13:00 – 21:20').waitFor();
+  await p.getByRole('button', { name: 'Editar 08:00 – 16:20' }).click();
+  const dlg = p.getByRole('dialog');
+  assert.equal(await dlg.getByLabel('Entrada no domingo').isVisible(), false, 'campos de domingo começam ocultos');
+  await dlg.getByText('Horário diferente no domingo').click();
+  await dlg.getByLabel('Entrada no domingo').fill('07:00');
+  await dlg.getByLabel('Saída no domingo').fill('15:20');
+  await dlg.getByRole('button', { name: 'Salvar' }).click();
+  await p.getByText('Domingo 07:00 – 15:20').waitFor();
+  const domingo = somarDias(hoje, (7 - diaSemana(hoje)) % 7 || 7);
+  await p.goto(`${BASE}/?demo#/dia/${domingo}`);
+  await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  const turnos = await p.evaluate(async (data) => (await window.__escalasDemo.listar('escalas', { filtro: { data } }))[0].rascunho.turnos.map((t) => `${t.entrada}-${t.saida}`), domingo);
+  assert.ok(turnos.includes('13:00-21:20'), `turno da tarde no horário de domingo: ${turnos}`);
+  assert.ok(turnos.includes('07:00-15:20'), `turno editado no horário de domingo: ${turnos}`);
+  await p.context().close();
+});
+
 for (const largura of [360, 390, 768, 1280]) {
   await caso(`sem rolagem horizontal em ${largura}px em todas as telas`, async () => {
     const p = await novaPagina({ width: largura, height: 800 });

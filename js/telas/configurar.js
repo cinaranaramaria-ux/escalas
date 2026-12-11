@@ -2,7 +2,7 @@
 import { definirGuarda } from '../app.js';
 import {
   NOMES_DIAS, conteudoParaPadrao, dataBRCompleta, hojeISO, horarioTurno, listaDias, padraoParaConteudo, regraVigente,
-  rotuloTurno, versaoTurma,
+  horarioDomingo, rotuloTurno, versaoTurma,
 } from '../regras.js';
 import { carregarTudo, ctx, estado, modoDemo } from '../store.js';
 import {
@@ -44,13 +44,14 @@ function turnos(raiz) {
   const desenhar = () => limpar(raiz,
     comoFunciona('turnos', 'O que são turnos',
       h('p', null, 'Turnos são os horários de trabalho que aparecem na escala, na ordem desta lista. Exemplo: 06:00 – 14:20, 08:00 – 16:20, 14:00 – 22:20.'),
+      h('p', null, 'Se o turno tem outro horário no domingo (ex.: 12:36 na semana e 11:36 no domingo), marque "Horário diferente no domingo" ao editar.'),
       h('p', null, 'Exceções individuais (ex.: "saída 15h") são anotadas na própria escala, no nome da pessoa.')),
     h('section', { class: 'cartao' },
       h('header', { class: 'cartao-topo' }, h('h2', null, 'Turnos'), botao('Novo turno', { tipo: 'primario', icone: 'mais', class: 'btn-pequeno', aoClicar: () => editar(null) })),
       estado.turnos.length ? h('ul', { class: 'lista' }, estado.turnos.map((t, i) => h('li', { class: 'item-lista' },
         h('span', { class: 'principal-item' },
           h('span', { class: 'titulo-item' }, rotuloTurno(t)),
-          h('span', { class: 'detalhe-item' }, [t.nome ? horarioTurno(t) : null, t.periodo === 'manha' ? 'Manhã' : 'Tarde / noite'].filter(Boolean).join(' · '))),
+          h('span', { class: 'detalhe-item' }, [t.nome ? horarioTurno(t) : null, horarioDomingo(t) || null, t.periodo === 'manha' ? 'Manhã' : 'Tarde / noite'].filter(Boolean).join(' · '))),
         t.ativo ? null : selo('Inativo'),
         botaoIcone('esquerda', 'Subir na ordem', () => trocar(i, i - 1), { class: 'pequeno', disabled: i === 0, style: { transform: 'rotate(90deg)' } }),
         botaoIcone('direita', 'Descer na ordem', () => trocar(i, i + 1), { class: 'pequeno', disabled: i === estado.turnos.length - 1, style: { transform: 'rotate(90deg)' } }),
@@ -73,6 +74,18 @@ function turnos(raiz) {
     periodo.value = t?.periodo || 'manha';
     entrada.addEventListener('change', () => { if (!t) periodo.value = entrada.value < '12:00' ? 'manha' : 'tarde'; });
     const ativo = h('input', { type: 'checkbox', checked: t ? t.ativo : true });
+    const temDomingo = Boolean(t?.domingo_entrada);
+    const domingo = h('input', { type: 'checkbox', checked: temDomingo });
+    const domEntrada = h('input', { type: 'time', value: t?.domingo_entrada?.slice(0, 5) || '', 'aria-label': 'Entrada no domingo' });
+    const domSaida = h('input', { type: 'time', value: t?.domingo_saida?.slice(0, 5) || '', 'aria-label': 'Saída no domingo' });
+    const domIntervalo = h('input', { type: 'text', value: t?.domingo_intervalo || '', maxlength: 30, placeholder: 'Vazio: o mesmo dos outros dias' });
+    const camposDomingo = h('div', { class: 'form-grade duas campo-largo', hidden: !temDomingo },
+      campo('Entrada no domingo', domEntrada), campo('Saída no domingo', domSaida),
+      campo('Intervalo no domingo (opcional)', domIntervalo));
+    domingo.addEventListener('change', () => {
+      camposDomingo.hidden = !domingo.checked;
+      if (domingo.checked && !domEntrada.value) { domEntrada.value = entrada.value; domSaida.value = saida.value; }
+    });
     await dialogo({
       titulo: t ? 'Editar turno' : 'Novo turno',
       corpo: h('div', { class: 'form-grade duas' },
@@ -80,6 +93,8 @@ function turnos(raiz) {
         campo('Nome (opcional)', nome, 'Vazio: a escala mostra o horário.'),
         campo('Período', periodo, 'Usado para separar manhã e tarde.'),
         campo('Intervalo (opcional)', intervalo, 'Aparece na coluna Intervalo da impressão clássica.'),
+        h('label', { class: 'opcao campo-largo' }, domingo, h('span', null, 'Horário diferente no domingo', h('small', null, 'Ex.: 12:36 na semana e 11:36 no domingo. Vale para as escalas de domingo geradas daqui em diante.'))),
+        camposDomingo,
         h('label', { class: 'opcao' }, ativo, h('span', null, 'Ativo', h('small', null, 'Turnos inativos não aparecem nas novas escalas.')))),
       acoes: [
         t ? { texto: 'Excluir', tipo: 'perigo-suave', antes: async () => {
@@ -94,6 +109,11 @@ function turnos(raiz) {
           const dados = { entrada: entrada.value, saida: saida.value, nome: nome.value.trim(), periodo: periodo.value, ativo: ativo.checked };
           // Só envia o intervalo quando usado: funciona mesmo antes da migração 004.
           if (intervalo.value.trim() || t?.intervalo) dados.intervalo = intervalo.value.trim();
+          // Horário de domingo: idem, só é enviado quando usado (migração 005).
+          if (domingo.checked) {
+            if (!domEntrada.value || !domSaida.value) { notificar('Informe entrada e saída do domingo.', { tipo: 'erro' }); return false; }
+            Object.assign(dados, { domingo_entrada: domEntrada.value, domingo_saida: domSaida.value, domingo_intervalo: domIntervalo.value.trim() });
+          } else if (temDomingo) Object.assign(dados, { domingo_entrada: null, domingo_saida: null, domingo_intervalo: '' });
           const ok = await tentar(() => (t ? estado.api.atualizar('turnos', t.id, dados)
             : estado.api.inserir('turnos', { ...dados, ordem: estado.turnos.length + 1 })), 'Não foi possível salvar', t ? 'Turno atualizado.' : 'Turno criado.');
           if (ok) await recarregar(desenhar);

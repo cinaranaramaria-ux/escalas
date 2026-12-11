@@ -24,3 +24,7 @@
 ## 2026-12-06 — Férias fora das folgas
 - Quem está de férias não entra na lista de folgas nem na contagem do calendário e não sai na impressão (nos dois modelos). No dia, aparece numa linha separada "De férias", com o motivo. Vale também para dias já publicados (filtro na exibição).
 - Validação: teste de regra e teste de interface que confere a impressão com alguém de férias.
+
+## 2026-12-11 — Horário diferente no domingo
+- Turno pode ter entrada, saída e intervalo próprios no domingo (ex.: 12:36 na semana, 11:36 no domingo). Só as escalas de domingo geradas depois usam esse horário; dias já gerados ou publicados não mudam. Migração `005_horario_domingo.sql` (só acrescenta colunas); o site só envia os campos quando usados.
+- Validação: teste de regra (domingo usa o horário próprio, outros dias e o padrão não) e teste de interface (cadastro e geração de um domingo). Os 14 testes de regras e os 11 casos de interface passaram.

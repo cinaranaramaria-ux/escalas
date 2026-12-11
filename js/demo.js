@@ -9,7 +9,7 @@ export function dadosDemonstracao(hoje = hojeISO()) {
   const turnos = [
     { id: id('t06'), nome: '', entrada: '06:00', saida: '14:20', intervalo: '10:00 – 11:00', periodo: 'manha', ordem: 1, ativo: true },
     { id: id('t08'), nome: '', entrada: '08:00', saida: '16:20', intervalo: '12:00 – 13:00', periodo: 'manha', ordem: 2, ativo: true },
-    { id: id('t14'), nome: '', entrada: '14:00', saida: '22:20', intervalo: '18:00 – 19:00', periodo: 'tarde', ordem: 3, ativo: true },
+    { id: id('t14'), nome: '', entrada: '14:00', saida: '22:20', intervalo: '18:00 – 19:00', domingo_entrada: '13:00', domingo_saida: '21:20', domingo_intervalo: '17:00 – 18:00', periodo: 'tarde', ordem: 3, ativo: true },
   ];
   const grupos = [
     { id: id('gf'), nome: 'Fiscais', colunas: ['Horário', 'Intervalo'], pagina: 1, ordem: 1 },

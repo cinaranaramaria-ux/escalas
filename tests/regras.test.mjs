@@ -166,3 +166,18 @@ test('férias ficam fora das folgas do dia', async () => {
   assert.deepEqual(folgasDoDia(c).map((f) => f.id), ['a', 'c']);
   assert.deepEqual(feriasDoDia(c).map((f) => f.id), ['b']);
 });
+
+test('horário de domingo: vale só no domingo e só para o turno que tem', () => {
+  const ctx = cenario();
+  ctx.turnos[1] = { ...ctx.turnos[1], nome: '', intervalo: '18:00 – 19:00', domingo_entrada: '13:00:00', domingo_saida: '21:20:00', domingo_intervalo: '' };
+  const domingo = R.gerarDia('2026-11-08', ctx);
+  assert.equal(R.diaSemana('2026-11-08'), 0);
+  assert.equal(domingo.turnos[1].nome, '13:00 – 21:20');
+  assert.deepEqual([domingo.turnos[1].entrada, domingo.turnos[1].saida, domingo.turnos[1].intervalo], ['13:00', '21:20', '18:00 – 19:00'], 'sem intervalo de domingo, usa o normal');
+  assert.equal(domingo.turnos[0].entrada, '08:00', 'turno sem horário de domingo não muda');
+  const segunda = R.gerarDia('2026-11-09', ctx);
+  assert.deepEqual([segunda.turnos[1].entrada, segunda.turnos[1].saida], ['14:00', '22:20']);
+  assert.equal(R.horarioDomingo(ctx.turnos[1]), 'Domingo 13:00 – 21:20');
+  assert.equal(R.horarioDomingo(ctx.turnos[0]), '');
+  assert.equal(R.conteudoVazio('padrao', ctx).turnos[1].entrada, '14:00', 'o padrão mostra o horário normal');
+});
