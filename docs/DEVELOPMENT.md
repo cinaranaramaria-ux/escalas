@@ -26,7 +26,7 @@ Em outra máquina: `npm install` (instala só o Playwright) e `npm test`. Essa i
 ```powershell
 node --test tests/migracao.test.mjs
 ```
-11 testes do conversor `scripts/migracao/converter.mjs` e da prévia `scripts/migracao/previa.mjs` com `tests/migracao/export-ficticio.json` (dados inventados): SQL conferido contra o esquema de `001_inicial.sql`, restrições, folgas resultantes via `js/regras.js`, avisos, prévia e linha de comando. Uso e mapeamento em `scripts/migracao/README.md`.
+12 testes do conversor `scripts/migracao/converter.mjs` e da prévia `scripts/migracao/previa.mjs` com `tests/migracao/export-ficticio.json` (dados inventados): SQL conferido contra o esquema das migrações (001–004), restrições, folgas resultantes via `js/regras.js`, avisos, prévia e linha de comando. Uso e mapeamento em `scripts/migracao/README.md`.
 
 ## Não testado
 As migrações 001–003 foram executadas no Supabase real e o login funcionou; cadastro, geração e publicação ainda não foram exercitados no servidor real. O SQL gerado pelo conversor de migração não foi executado em Postgres.

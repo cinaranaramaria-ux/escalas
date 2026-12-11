@@ -11,7 +11,9 @@
 ## 2026-12-05 — Preparação da migração
 - `scripts/migracao/`: consulta de export (somente leitura) para o projeto antigo, conversor Node sem dependências que gera o SQL de INSERTs para a v2, e mapeamento com decisões a confirmar.
 - Prévia de conferência (`--previa`): HTML local com as folgas de cada pessoa nas próximas semanas, agrupadas por turma (domingo de folga, folga mantida, afastamentos).
-- Validação: 11 testes com dados fictícios (`tests/migracao.test.mjs`). Nada executado em banco real.
+- Conversor alinhado à regra 5×2 da versão publicada: só a última configuração de turmas vale, agenda própria do 5×2 (dias fixos ou ciclo), `ciclosSemanas`, referência de domingo futura e tabela de regras próprias.
+- Conversor leva a cor das pessoas e o intervalo dos turnos (colunas da migração 004) e recusa rodar sem ela.
+- Validação: 12 testes com dados fictícios (`tests/migracao.test.mjs`). Export real convertido localmente e comparado com uma reimplementação da regra 5×2 antiga: nenhuma diferença em 10 semanas. Nada executado em banco real.
 
 ## 2026-12-05 — Dois modelos de impressão
 - Diálogo de imprimir com escolha de modelo, lembrada no aparelho: **Clássico** (padrão), cópia da folha da versão antiga (verde #00b050 e amarelo #ffc000, Calibri, tabela por turno com Colaboradores/Entrada/Intervalo/Saída, quadro de caixas e fiscais por período e folgas, observações, blocos extras na 2ª folha, mesmas medidas dos tamanhos 0/50/100%), e **Novo**.

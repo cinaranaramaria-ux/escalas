@@ -94,13 +94,16 @@ function config(obj) {
 
 // Igual a diaFolgaCasada da versão antiga.
 const diaMantidoAntigo = (t) => Number(t.diaMantido ?? (t.id === 'a' ? 4 : t.id === 'b' ? 5 : t.dias?.[1]));
+// Igual a regraTabelaExtra: tabela cujos membros seguem regras próprias (ex.: Jovem Aprendiz).
+const tabelaRegraPropria = (t) => (['5x2', 'propria'].includes(t?.regraEscala) ? t.regraEscala === 'propria'
+  : /\b(jovem aprendiz|jovens aprendizes)\b/.test(normalizar(t?.titulo)));
 const fonteFolgas = (turma, id) => (turma?.usarFixasCadastro?.map(String).includes(id) ? 'cadastro'
   : turma?.folgasFixasDomSeg?.map(String).includes(id) ? 'anterior' : 'turma');
 
 // ───────────── Conversão ─────────────
 /**
  * @param {object} exp export JSON da versão antiga
- * @param {{padrao?: 'normal'|'5x2', inicio?: string}} opcoes
+ * @param {{padrao?: 'normal'|'5x2', inicio?: string, hoje?: string}} opcoes
  * @returns {{modelo: object, avisos: string[], sql: string}}
  */
 export function converter(exp, opcoes = {}) {
@@ -129,10 +132,11 @@ export function converter(exp, opcoes = {}) {
     if (porIdAntigo.has(idAntigo)) { avisar(`Id antigo repetido "${idAntigo}": mantido só o primeiro (${porIdAntigo.get(idAntigo).nome}).`); continue; }
     if (limpar(f.nome).length > 80) avisar(`${nome}: nome cortado em 80 caracteres.`);
     const contrato = soData(f.data_limite);
-    const c = { id: uuidDe('colaborador', idAntigo), nome, funcao: '', ativo: true, contrato_ate: dataValida(contrato) ? contrato : null };
+    const c = { id: uuidDe('colaborador', idAntigo), nome, funcao: '', ativo: true, contrato_ate: dataValida(contrato) ? contrato : null, cor: corValida(f.cor) };
     if (contrato && !c.contrato_ate) avisar(`${nome}: data limite "${f.data_limite}" inválida, ignorada.`);
     m.colaboradores.push(c);
-    const reg = { c, f, idAntigo, regras: regrasAntigas(f) };
+    const todas = regrasAntigas(f);
+    const reg = { c, f, idAntigo, regras: todas.filter((r) => r.tipo !== 'agenda'), agendas: todas.filter((r) => r.tipo === 'agenda') };
     porIdAntigo.set(idAntigo, reg);
     const chave = normalizar(nome);
     if (porNome.has(chave)) avisar(`Nome repetido "${nome}": o padrão da escala antiga liga pessoas pelo nome; foi usado o primeiro cadastro.`);
@@ -190,64 +194,84 @@ export function converter(exp, opcoes = {}) {
     }
   }
 
-  // Turmas 5×2 e regras de folga
+  // Turmas 5×2 e regras de folga.
+  // A versão publicada da escala antiga usa só a ÚLTIMA configuração de turmas salva,
+  // para todas as datas; as anteriores ficam apenas como histórico.
   const vigencias = (cfg5x2?.turmas5x2 || []).filter((v) => dataValida(v?.inicio) && Array.isArray(v.turmas))
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
-  const turmasPorChave = new Map();
-  for (const v of vigencias) {
-    for (const t of v.turmas) {
-      const chave = String(t.id ?? normalizar(t.nome));
-      let turma = turmasPorChave.get(chave);
-      if (!turma) turmasPorChave.set(chave, turma = { id: uuidDe('turma', chave), nome: '', versoes: [] });
-      turma.nome = cortar(t.nome, 40) || turma.nome || 'Turma';
-      const dias = [...new Set((t.dias || []).map(Number))].sort((a, b) => a - b);
-      const versao = { inicio: v.inicio, dias, dia_mantido: diaMantidoAntigo(t), intervalo_domingo: INTERVALO_5X2 };
-      if (dias.length !== 2 || dias.includes(0) || !dias.includes(versao.dia_mantido)) {
-        avisar(`Turma "${turma.nome}" (vigência ${v.inicio}): folgas ${dias.map((d) => DIAS[d]).join(' e ') || 'vazias'} e dia mantido ${DIAS[versao.dia_mantido] ?? '?'} fogem da regra da v2 (dois dias de segunda a sábado). Confira a turma.`);
-      }
-      const ultima = turma.versoes.at(-1);
-      const igual = ultima && JSON.stringify({ ...ultima, inicio: 0 }) === JSON.stringify({ ...versao, inicio: 0 });
-      if (!igual) turma.versoes.push(versao);
-    }
-  }
+  const atual = vigencias.at(-1);
+  if (vigencias.length > 1) avisar(`Turmas 5×2: usada a configuração salva por último (${atual.inicio}), que a escala antiga aplica a todas as datas; ${vigencias.length - 1} configuração(ões) anterior(es) ficaram de fora.`);
+  const turmaPorIdAntigo = new Map();
   const nomesTurma = new Set();
-  for (const t of turmasPorChave.values()) {
-    let nome = t.nome, n = 2;
-    while (nomesTurma.has(normalizar(nome))) nome = `${t.nome.slice(0, 36)} (${n++})`;
-    if (nome !== t.nome) avisar(`Duas turmas se chamavam "${t.nome}"; a segunda virou "${nome}".`);
+  for (const t of atual?.turmas || []) {
+    const chave = String(t.id ?? normalizar(t.nome));
+    let nome = cortar(t.nome, 40) || 'Turma', n = 2;
+    while (nomesTurma.has(normalizar(nome))) nome = `${cortar(t.nome, 36) || 'Turma'} (${n++})`;
     nomesTurma.add(normalizar(nome));
-    t.nome = nome;
-    m.turmas.push(t);
-  }
-  const turmaNaVigencia = (v, idAntigo) => v.turmas.find((t) => (t.membros || []).map(String).includes(idAntigo));
-  for (const v of vigencias) {
-    for (const t of v.turmas) for (const id of t.membros || []) {
-      if (!porIdAntigo.has(String(id))) avisar(`Turma "${limpar(t.nome)}" (vigência ${v.inicio}) cita o colaborador de id antigo "${id}", que não existe no cadastro.`);
+    const dias = [...new Set((t.dias || []).map(Number))].sort((a, b) => a - b);
+    const versao = { inicio: inicioOpcao, dias, dia_mantido: diaMantidoAntigo(t), intervalo_domingo: INTERVALO_5X2 };
+    if (dias.length !== 2 || dias.includes(0) || !dias.includes(versao.dia_mantido)) {
+      avisar(`Turma "${nome}": folgas ${dias.map((d) => DIAS[d]).join(' e ') || 'vazias'} e dia mantido ${DIAS[versao.dia_mantido] ?? '?'} fogem da regra da v2 (dois dias de segunda a sábado). Confira a turma.`);
+    }
+    if (t.diaMantido == null) avisar(`Turma "${nome}": sem "dia mantido" salvo; usado o padrão da versão antiga (${DIAS[versao.dia_mantido]}). Confira.`);
+    const turma = { id: uuidDe('turma', chave), nome, versoes: [versao] };
+    m.turmas.push(turma);
+    for (const id of t.membros || []) {
+      if (!porIdAntigo.has(String(id))) avisar(`${nome} cita o colaborador de id antigo "${id}", que não existe no cadastro.`);
+      turmaPorIdAntigo.set(String(id), { antiga: t, nova: turma });
     }
   }
-  const inicioBase = vigencias.length && vigencias[0].inicio < inicioOpcao ? vigencias[0].inicio : inicioOpcao;
-  if (inicioBase !== inicioOpcao) avisar(`--inicio ${inicioOpcao} é posterior à primeira vigência 5×2; as regras do modo Normal começam em ${inicioBase}.`);
+  const aprendizes = new Set((cfg5x2?.tabelas || []).filter(tabelaRegraPropria)
+    .flatMap((t) => (t.defaultRows || []).map((row) => normalizar(row?.[t.colunas?.[0]]))).filter(Boolean));
+  const hoje = soData(opcoes.hoje) || soData(exp.exportado_em) || hojeISO();
+  const fora5x2 = [];
 
-  for (const { c, idAntigo, regras } of porIdAntigo.values()) {
-    const base = regraNormal(c, regras, avisar);
-    const eventos = [];
-    if (base) eventos.push({ inicio: inicioBase, regra: base });
-    let atual = base;
-    for (const v of vigencias) {
-      const t = turmaNaVigencia(v, idAntigo);
-      const regra = t ? regraDaTurma(c, idAntigo, regras, t, v, turmasPorChave, avisar) : base;
-      if (chaveRegra(regra) === chaveRegra(atual)) continue;
-      eventos.push({ inicio: v.inicio, regra: regra || { dias_fixos: [] } });
-      atual = regra;
+  for (const { c, idAntigo, regras, agendas } of porIdAntigo.values()) {
+    const vinculo = turmaPorIdAntigo.get(idAntigo);
+    const aprendiz = aprendizes.has(normalizar(c.nome));
+    const agenda = agendaVigente5x2(agendas);
+    if (agendas.some((a) => a.modo === 'normal')) avisar(`${c.nome}: regra própria do modo Normal ignorada (vale a do 5×2).`);
+    let linhas;
+    if (agenda?.regime === 'fixa') {
+      const dias = [...new Set((agenda.dias || []).map(Number))].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
+      linhas = dias.length ? [{ inicio: inicioOpcao, regra: { dias_fixos: dias } }] : [];
+    } else if (agenda?.regime === 'ciclo' && vinculo && !aprendiz) {
+      linhas = regraDaTurma(c, vinculo, soData(agenda.dataBase), Number(agenda.intervalo), inicioOpcao, hoje, avisar);
+    } else if (agenda?.regime === 'ciclo') {
+      const base = soData(agenda.dataBase), intervalo = Number(agenda.intervalo);
+      if (!dataValida(base) || !(intervalo >= 1 && intervalo <= 365)) {
+        avisar(`${c.nome}: ciclo 5×2 inválido (${agenda.dataBase}, ${agenda.intervalo}); usada a regra do modo Normal.`);
+        linhas = linhaNormal(c, regras, inicioOpcao, avisar);
+      } else {
+        // Sem turma: domingo pelo ciclo e, nos outros dias, as folgas fixas do cadastro.
+        linhas = [{ inicio: inicioOpcao, regra: { dias_fixos: diasFixosAntigos(regras).filter((d) => d !== 0), ciclo_base: base, ciclo_intervalo: intervalo } }];
+      }
+    } else if (vinculo && (!aprendiz || fonteFolgas(vinculo.antiga, idAntigo) !== 'turma')) {
+      const t = vinculo.antiga;
+      const fonte = fonteFolgas(t, idAntigo);
+      const cadastro = diasFixosAntigos(regras);
+      if (fonte === 'anterior') linhas = [{ inicio: inicioOpcao, regra: { dias_fixos: [0, 1] } }];
+      else if (fonte === 'cadastro' && cadastro.length) linhas = [{ inicio: inicioOpcao, regra: { dias_fixos: cadastro } }];
+      else {
+        let ref = soData(t.referencias?.[idAntigo]);
+        if (!dataValida(ref) || diaSemana(ref) !== 0) {
+          ref = regras.map((r) => r?.tipo === 'ciclo' && String(r.dia) === '0' ? soData(r.dataBase) : '')
+            .find((d) => dataValida(d) && diaSemana(d) === 0) || '';
+        }
+        linhas = regraDaTurma(c, vinculo, ref, 7 * Number(t.ciclosSemanas?.[idAntigo] ?? 3), inicioOpcao, hoje, avisar);
+      }
+    } else {
+      linhas = linhaNormal(c, regras, inicioOpcao, avisar);
+      if (vigencias.length && !aprendiz) fora5x2.push(c.nome);
     }
-    const porInicio = new Map(eventos.map((e) => [e.inicio, e.regra]));
-    for (const [inicio, r] of porInicio) {
+    for (const { inicio, regra: r } of linhas) {
       m.regras_folga.push({
         colaborador_id: c.id, inicio, turma_id: r.turma_id || null, dias_fixos: r.dias_fixos || [],
         ciclo_base: r.ciclo_base || null, ciclo_intervalo: r.turma_id ? null : (r.ciclo_intervalo || null),
       });
     }
   }
+  if (fora5x2.length) avisar(`Fora da escala 5×2 (sem turma, sem regra 5×2 e fora da tabela de regras próprias): ${fora5x2.join(', ')}. Migrados com a regra do modo Normal; se não trabalham mais, desative na v2 depois de importar.`);
 
   // Turnos, blocos e padrão (de um único modo)
   if (cfgPadrao) montarLayout(m, cfgPadrao, porNome, avisar);
@@ -267,7 +291,17 @@ function tipoAusencia(motivo) {
   return { tipo: 'licenca', certo: false };
 }
 
-const chaveRegra = (r) => JSON.stringify(r ? { t: r.turma_id || null, d: r.dias_fixos || [], b: r.ciclo_base || null, i: r.ciclo_intervalo || null } : null);
+/** Regra própria 5×2 (tipo "agenda") que a escala publicada usa: a de maior início, em qualquer data. */
+function agendaVigente5x2(agendas) {
+  let ativa = null;
+  for (const a of agendas) if ((a.modo === '5x2' || a.modo === 'ambos') && (!ativa || String(a.inicio) >= String(ativa.inicio))) ativa = a;
+  return ativa && ativa.regime !== 'anterior' ? ativa : null;
+}
+
+const linhaNormal = (c, regras, inicio, avisar) => {
+  const r = regraNormal(c, regras, avisar);
+  return r ? [{ inicio, regra: r }] : [];
+};
 
 /** Regra do modo Normal: dias fixos + no máximo um ciclo. null = sem folgas automáticas. */
 function regraNormal(c, regras, avisar) {
@@ -286,26 +320,22 @@ function regraNormal(c, regras, avisar) {
   return { dias_fixos, ...(ciclos[0] || {}) };
 }
 
-/** Regra de quem está numa turma em uma vigência (mesma lógica de regraTurma da versão antiga). */
-function regraDaTurma(c, idAntigo, regras, t, v, turmasPorChave, avisar) {
-  const fonte = fonteFolgas(t, idAntigo);
-  if (fonte === 'anterior') return { dias_fixos: [0, 1] };
-  if (fonte === 'cadastro') {
-    const dias = diasFixosAntigos(regras);
-    if (dias.length) return { dias_fixos: dias };
-  }
-  const turma = turmasPorChave.get(String(t.id ?? normalizar(t.nome)));
-  let ref = soData(t.referencias?.[idAntigo]);
+/**
+ * Pessoa numa turma com domingo de referência (mesma lógica de regraTurma da versão antiga).
+ * Antes do domingo de referência a versão antiga não dava folga de domingo, só os dias da turma;
+ * se a referência ainda não chegou, isso vira uma regra de dias fixos até ela.
+ */
+function regraDaTurma(c, vinculo, ref, intervalo, inicio, hoje, avisar) {
+  const turma = vinculo.nova;
+  const dias = turma.versoes[0].dias;
   if (!dataValida(ref) || diaSemana(ref) !== 0) {
-    ref = regras.map((r) => r?.tipo === 'ciclo' && String(r.dia) === '0' ? soData(r.dataBase) : '')
-      .find((d) => dataValida(d) && diaSemana(d) === 0) || '';
+    avisar(`${c.nome}: na ${turma.nome} sem domingo de referência. A v2 exige um; migrado como folga fixa ${dias.map((d) => DIAS[d]).join(' e ')} sem domingos. Defina o domingo na ficha da pessoa.`);
+    return [{ inicio, regra: { dias_fixos: dias } }];
   }
-  if (!ref) {
-    const dias = [...new Set((t.dias || []).map(Number))].sort((a, b) => a - b);
-    avisar(`${c.nome}: na ${turma.nome} (vigência ${v.inicio}) sem domingo de referência. A v2 exige um; migrado como folga fixa ${dias.map((d) => DIAS[d]).join(' e ')} sem domingos. Defina o domingo na ficha da pessoa.`);
-    return { dias_fixos: dias };
-  }
-  return { turma_id: turma.id, dias_fixos: [], ciclo_base: ref };
+  if (intervalo !== INTERVALO_5X2) avisar(`${c.nome}: ciclo de domingos de ${intervalo} dias, mas na v2 o intervalo é da turma (${INTERVALO_5X2} dias). Confira.`);
+  const regraTurma = { turma_id: turma.id, dias_fixos: [], ciclo_base: ref };
+  if (ref <= hoje || ref <= inicio) return [{ inicio, regra: regraTurma }];
+  return [{ inicio, regra: { dias_fixos: dias } }, { inicio: ref, regra: regraTurma }];
 }
 
 function montarLayout(m, cfg, porNome, avisar) {
@@ -335,7 +365,7 @@ function montarLayout(m, cfg, porNome, avisar) {
     if (!entrada || !saida) { avisar(`Turno "${nome || t.id}" sem horário de entrada/saída válido; não migrado.`); return; }
     const periodo = t.periodo === 'tarde_noite' ? 'tarde' : t.periodo === 'manha' ? 'manha' : (Number.parseInt(entrada, 10) < 11 ? 'manha' : 'tarde');
     const id = uuidDe('turno', t.id ?? i);
-    m.turnos.push({ id, nome, entrada, saida, periodo, ordem: i + 1, ativo: true });
+    m.turnos.push({ id, nome, entrada, saida, periodo, ordem: i + 1, ativo: true, intervalo: cortar(t.int, 30) });
     m.padrao.turnos[id] = [];
     for (const nomePessoa of nomesUnicos(t.defaultPessoas)) {
       const pid = idPessoa(nomePessoa, nome || entrada);
@@ -402,12 +432,18 @@ function inserir(tabela, colunas, linhas, valores) {
   return `insert into public.${tabela} (${colunas.join(', ')}) values\n${linhas.map((l) => `  (${valores(l).join(', ')})`).join(',\n')};`;
 }
 
+/** Cor do nome na impressão: '#rrggbb' em minúsculas; preto, vazio ou inválido = '' (cor padrão). */
+function corValida(cor) {
+  const v = limpar(cor).toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(v) && v !== '#000000' ? v : '';
+}
+
 export function gerarSQL(m, avisos, info = {}) {
   const comentario = (t) => `-- ${String(t).replace(/[\r\n]+/g, ' ')}`;
   return [
     '-- Migração de cadastros: versão antiga → Escalas v2.',
     `-- Gerado por scripts/migracao/converter.mjs${info.exportadoEm ? ` a partir do export de ${info.exportadoEm}` : ''}. Turnos e padrão: modo ${info.origemPadrao || 'normal'}.`,
-    '-- Executar UMA vez no SQL Editor do projeto novo, depois de supabase/migrations/001 a 003.',
+    '-- Executar UMA vez no SQL Editor do projeto novo, depois de supabase/migrations/001 a 004.',
     '-- Tudo ou nada: qualquer erro desfaz a transação inteira.',
     `-- Totais: ${m.colaboradores.length} colaboradores, ${m.regras_folga.length} regras de folga, ${m.turmas.length} turmas, ${m.afastamentos.length} afastamentos, ${m.feriados.length} feriados, ${m.turnos.length} turnos, ${m.grupos.length} blocos.`,
     avisos.length ? `--\n-- Avisos para conferir (${avisos.length}):\n${avisos.map(comentario).join('\n')}` : '-- Nenhum aviso.',
@@ -421,10 +457,14 @@ export function gerarSQL(m, avisos, info = {}) {
     '     or exists (select 1 from public.feriados) or exists (select 1 from public.afastamentos) then',
     "    raise exception 'O projeto novo já tem cadastros. A migração só roda num projeto vazio.';",
     '  end if;',
+    "  if (select count(*) from information_schema.columns where table_schema = 'public'",
+    "      and ((table_name = 'turnos' and column_name = 'intervalo') or (table_name = 'colaboradores' and column_name = 'cor'))) < 2 then",
+    "    raise exception 'Rode antes supabase/migrations/004_impressao_classica.sql.';",
+    '  end if;',
     'end $migracao$;',
     '',
-    inserir('colaboradores', ['id', 'nome', 'funcao', 'ativo', 'contrato_ate'], m.colaboradores,
-      (c) => [lit(c.id), lit(c.nome), lit(c.funcao), lit(c.ativo), c.contrato_ate ? `${lit(c.contrato_ate)}::date` : 'null']),
+    inserir('colaboradores', ['id', 'nome', 'funcao', 'ativo', 'contrato_ate', 'cor'], m.colaboradores,
+      (c) => [lit(c.id), lit(c.nome), lit(c.funcao), lit(c.ativo), c.contrato_ate ? `${lit(c.contrato_ate)}::date` : 'null', lit(c.cor)]),
     '',
     inserir('turmas', ['id', 'nome', 'versoes'], m.turmas, (t) => [lit(t.id), lit(t.nome), jsonb(t.versoes)]),
     '',
@@ -438,8 +478,8 @@ export function gerarSQL(m, avisos, info = {}) {
     '',
     inserir('feriados', ['data', 'nome'], m.feriados, (f) => [`${lit(f.data)}::date`, lit(f.nome)]),
     '',
-    inserir('turnos', ['id', 'nome', 'entrada', 'saida', 'periodo', 'ordem', 'ativo'], m.turnos,
-      (t) => [lit(t.id), lit(t.nome), `${lit(t.entrada)}::time`, `${lit(t.saida)}::time`, lit(t.periodo), lit(t.ordem), lit(t.ativo)]),
+    inserir('turnos', ['id', 'nome', 'entrada', 'saida', 'periodo', 'ordem', 'ativo', 'intervalo'], m.turnos,
+      (t) => [lit(t.id), lit(t.nome), `${lit(t.entrada)}::time`, `${lit(t.saida)}::time`, lit(t.periodo), lit(t.ordem), lit(t.ativo), lit(t.intervalo)]),
     '',
     inserir('grupos', ['id', 'nome', 'colunas', 'pagina', 'ordem'], m.grupos,
       (g) => [lit(g.id), lit(g.nome), textArr(g.colunas), lit(g.pagina), lit(g.ordem)]),

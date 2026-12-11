@@ -9,7 +9,7 @@
       "alerta": "{\"geral\":true}",
       "ferias_ini": null,
       "ferias_fim": null,
-      "folga_fixa": "[{\"tipo\":\"fixa\",\"dia\":\"6\"}]",
+      "folga_fixa": "[{\"tipo\":\"fixa\",\"dia\":\"6\"},{\"tipo\":\"agenda\",\"modo\":\"normal\",\"inicio\":\"2026-12-01\",\"regime\":\"ciclo\",\"dataBase\":\"2027-01-10\",\"intervalo\":21}]",
       "ciclo_dias": "",
       "ciclo_data_base": null,
       "folgas_extras": "[]",
@@ -19,7 +19,7 @@
     {
       "id": "f2",
       "nome": "Bruno Exemplo",
-      "cor": "#000000",
+      "cor": " #00B0F0 ",
       "alerta": "true",
       "ferias_ini": null,
       "ferias_fim": null,
@@ -33,7 +33,7 @@
     {
       "id": "f3",
       "nome": "Carla D'Ávila",
-      "cor": "#000000",
+      "cor": "azul",
       "alerta": "true",
       "ferias_ini": null,
       "ferias_fim": null,
@@ -47,7 +47,7 @@
     {
       "id": "f4",
       "nome": "Davi Modelo",
-      "cor": "#000000",
+      "cor": "",
       "alerta": "true",
       "ferias_ini": null,
       "ferias_fim": null,
@@ -65,7 +65,7 @@
       "alerta": "true",
       "ferias_ini": null,
       "ferias_fim": null,
-      "folga_fixa": "[]",
+      "folga_fixa": "[{\"tipo\":\"agenda\",\"modo\":\"5x2\",\"inicio\":\"2026-12-04\",\"regime\":\"ciclo\",\"dataBase\":\"2026-12-20\",\"intervalo\":21}]",
       "ciclo_dias": "",
       "ciclo_data_base": null,
       "folgas_extras": "[]",
@@ -141,6 +141,34 @@
       "folgas_extras": "[]",
       "data_limite": null,
       "json_excecoes": "[]"
+    },
+    {
+      "id": "f11",
+      "nome": "Júlia Teste",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[{\"tipo\":\"fixa\",\"dia\":\"3\"},{\"tipo\":\"agenda\",\"modo\":\"5x2\",\"inicio\":\"2026-12-04\",\"regime\":\"fixa\",\"dias\":[0,1]}]",
+      "ciclo_dias": null,
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
+    },
+    {
+      "id": "f12",
+      "nome": "Lia Exemplo",
+      "cor": "#000000",
+      "alerta": "true",
+      "ferias_ini": null,
+      "ferias_fim": null,
+      "folga_fixa": "[{\"tipo\":\"fixa\",\"dia\":\"3\"},{\"tipo\":\"fixa\",\"dia\":\"0\"},{\"tipo\":\"agenda\",\"modo\":\"5x2\",\"inicio\":\"2026-12-04\",\"regime\":\"ciclo\",\"dataBase\":\"2026-11-08\",\"intervalo\":21}]",
+      "ciclo_dias": null,
+      "ciclo_data_base": null,
+      "folgas_extras": "[]",
+      "data_limite": null,
+      "json_excecoes": "[]"
     }
   ],
   "config_normal": {
@@ -166,7 +194,7 @@
         "legacyKey": "turno_06h",
         "nome": "Turno 06:00H",
         "ent": "06:00",
-        "int": "11:00/13:00",
+        "int": "11:00/13:00 — intervalo longo demais para caber",
         "sai": "15:20",
         "periodo": "manha",
         "defaultPessoas": "Ana Teste, Carla D'Ávila, Pessoa Inexistente"
@@ -264,7 +292,25 @@
       }
     ],
     "cfg_fiscais_padrao": [],
-    "cfg_tabelas_extras": [],
+    "cfg_tabelas_extras": [
+      {
+        "id": "tbl_jovem",
+        "titulo": "JOVEM APRENDIZ",
+        "colunas": [
+          "NOME",
+          "ENTRADA",
+          "SAÍDA"
+        ],
+        "regraEscala": "propria",
+        "defaultRows": [
+          {
+            "NOME": "Ivo Teste",
+            "ENTRADA": "09:00",
+            "SAÍDA": "15:00"
+          }
+        ]
+      }
+    ],
     "cfg_alertas": {
       "feriados": [
         {
@@ -293,8 +339,7 @@
               ],
               "membros": [
                 "f1",
-                "f5",
-                "f99"
+                "f5"
               ],
               "referencias": {
                 "f1": "2026-11-01"
@@ -311,9 +356,6 @@
               "membros": [
                 "f2",
                 "f6"
-              ],
-              "usarFixasCadastro": [
-                "f6"
               ]
             }
           ]
@@ -328,13 +370,14 @@
                 2,
                 4
               ],
-              "diaMantido": 2,
               "membros": [
+                "f1",
                 "f5",
-                "f7"
+                "f7",
+                "f99"
               ],
               "referencias": {
-                "f5": "2026-12-06"
+                "f1": "2026-11-01"
               },
               "folgasFixasDomSeg": [
                 "f7"
@@ -344,13 +387,21 @@
               "id": "b",
               "nome": "Turma B",
               "dias": [
-                3,
-                5
+                5,
+                3
               ],
-              "diaMantido": 5,
+              "diaMantido": 3,
               "membros": [
-                "f2"
-              ]
+                "f2",
+                "f6",
+                "f11"
+              ],
+              "usarFixasCadastro": [
+                "f6"
+              ],
+              "ciclosSemanas": {
+                "f2": 3
+              }
             }
           ]
         }

@@ -27,6 +27,11 @@
 - Decisão: gatilho cria o perfil; o primeiro vira `admin`, os seguintes `pendente` (sem acesso a dados) até liberação.
 - Consequência: criar a conta do responsável antes de divulgar o endereço.
 
+## D006 — Migração dos cadastros segue a regra 5×2 publicada
+- Data: 2026-12-05. Situação: confirmada pelo usuário.
+- Decisão: turnos e padrão vêm do modo 5×2; vale só a última configuração de turmas (como a versão antiga aplicava); a regra do 5×2 prevalece sobre a do Normal; Turma A sem dia mantido salvo usa quinta; quem está fora do 5×2 vai com a regra do Normal (desativar depois, se for o caso); folgas extras são todas migradas, embora o 5×2 antigo as ignorasse.
+- Alternativas: migrar o histórico de configurações como versões de turma (divergia do que a versão antiga mostrava); ignorar folgas extras de quem está no 5×2.
+
 ## D007 — Dois modelos de impressão, Clássico como padrão
 - Data: 2026-12-05. Situação: adotada (pedido do usuário: a usuária prefere a folha antiga).
 - Decisão: manter o modelo novo e acrescentar o Clássico, idêntico à folha antiga; escolha no diálogo de imprimir, lembrada por aparelho.

@@ -1,9 +1,9 @@
 // Testes do conversor de migração (scripts/migracao/converter.mjs) com dados fictícios.
-// Não acessa rede nem banco: valida o SQL contra o esquema de supabase/migrations/001_inicial.sql
+// Não acessa rede nem banco: valida o SQL contra o esquema de supabase/migrations/ (create table + add column)
 // e confere as folgas resultantes com as regras da v2 (js/regras.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -22,7 +22,8 @@ const sit = (nome, data) => situacao(pessoa(nome), data, ctx);
 
 // ───────────── Leitura do esquema novo ─────────────
 function esquema() {
-  const sql = readFileSync(join(raiz, 'supabase/migrations/001_inicial.sql'), 'utf8');
+  const pasta = join(raiz, 'supabase/migrations');
+  const sql = readdirSync(pasta).filter((a) => a.endsWith('.sql')).sort().map((a) => readFileSync(join(pasta, a), 'utf8')).join('\n');
   const tabelas = {};
   for (const [, nome, corpo] of sql.matchAll(/create table public\.(\w+) \(([\s\S]*?)\n\);/g)) {
     const colunas = {};
@@ -32,6 +33,9 @@ function esquema() {
       colunas[mm[1]] = { tipo: mm[2], obrigatoria: /not null/.test(linha) && !/default/.test(linha) };
     }
     tabelas[nome] = colunas;
+  }
+  for (const [, nome, coluna] of sql.matchAll(/alter table public\.(\w+)\s+add column (?:if not exists )?(\w+)/g)) {
+    tabelas[nome][coluna] = { obrigatoria: false };
   }
   return tabelas;
 }
@@ -82,12 +86,12 @@ function itens(texto) {
   return lista;
 }
 
-test('SQL: comandos válidos para o esquema de 001_inicial.sql', () => {
+test('SQL: comandos válidos para o esquema das migrações', () => {
   const tabelas = esquema();
   const cmds = comandos(r.sql);
   assert.equal(cmds[0], 'begin');
   assert.equal(cmds.at(-1), 'commit');
-  assert.match(cmds[1], /^do \$migracao\$/);
+  assert.match(cmds[1], /^do \$migracao\$[\s\S]*004_impressao_classica/, 'exige a migração 004');
   const inseridas = new Set();
   for (const cmd of cmds.filter((c) => c.startsWith('insert'))) {
     const mm = /^insert into public\.(\w+) \(([^)]*)\) values\s*([\s\S]*?)(\s+on conflict \(id\) do update set conteudo = excluded\.conteudo)?$/.exec(cmd);
@@ -110,6 +114,18 @@ test('SQL: comandos válidos para o esquema de 001_inicial.sql', () => {
   }
   assert.ok(!/escalas \(/.test(r.sql), 'não migra escalas');
   assert.match(r.sql, /'Carla D''Ávila'/, 'escapa apóstrofo');
+});
+
+test('impressão clássica: cor das pessoas e intervalo dos turnos', () => {
+  assert.equal(pessoa('Ana Teste').cor, '#ff0000');
+  assert.equal(pessoa('Bruno Exemplo').cor, '#00b0f0', 'aparada e em minúsculas');
+  assert.equal(pessoa("Carla D'Ávila").cor, '', 'inválida');
+  assert.equal(pessoa('Davi Modelo').cor, '', 'vazia');
+  assert.equal(pessoa('Eva Fictícia').cor, '', 'preto = cor padrão');
+  const [t06, t12] = m.turnos;
+  assert.ok(t06.intervalo.length <= 30 && t06.intervalo.length >= 25, 'cortado em até 30 caracteres');
+  assert.ok(t06.intervalo.startsWith('11:00/13:00'));
+  assert.equal(t12.intervalo, '15:00/17:00');
 });
 
 test('modelo respeita as restrições do esquema novo', () => {
@@ -142,36 +158,44 @@ test('modelo respeita as restrições do esquema novo', () => {
   for (const [id, lista] of Object.entries(m.padrao.grupos)) { assert.ok(grupos.has(id)); lista.forEach((p) => assert.ok(ids.has(p.id))); }
 });
 
-test('turma 5×2: versões, referência explícita e saída da turma', () => {
+test('turma 5×2: só a última configuração vale, referência explícita e agenda do 5×2', () => {
   const a = m.turmas.find((t) => t.nome === 'Turma A');
-  assert.deepEqual(a.versoes.map((v) => [v.inicio, v.dia_mantido]), [['2026-06-07', 4], ['2026-12-06', 2]]);
-  assert.equal(m.turmas.find((t) => t.nome === 'Turma B').versoes.length, 1, 'versão igual não se repete');
-  // Ana: domingo 01/11 de folga; quinta 05/11 mantida; terça 03/11 trabalha.
+  assert.deepEqual(a.versoes, [{ inicio: '2000-01-01', dias: [2, 4], dia_mantido: 4, intervalo_domingo: 21 }]);
+  assert.deepEqual(m.turmas.find((t) => t.nome === 'Turma B').versoes[0].dias, [3, 5], 'dias em ordem');
+  assert.ok(r.avisos.some((a) => /configuração salva por último \(2026-12-06\).*1 configuração/.test(a)));
+  assert.ok(r.avisos.some((a) => /"Turma A": sem "dia mantido"/.test(a)));
+  // Ana: domingo 01/11 de folga; quinta 05/11 mantida; terça 03/11 trabalha; agenda do modo Normal ignorada.
   assert.equal(sit('Ana Teste', '2026-11-01').motivo.tipo, 'folga');
   assert.match(sit('Ana Teste', '2026-11-05').motivo.texto, /mantém só a quinta/);
   assert.ok(sit('Ana Teste', '2026-11-03').disponivel);
-  // Saiu da turma em 06/12: volta à folga fixa de sábado do modo Normal.
-  assert.match(sit('Ana Teste', '2026-12-12').motivo.texto, /Folga fixa de sábado/);
-  assert.ok(sit('Ana Teste', '2026-12-08').disponivel);
-  // Antes da primeira vigência, vale a regra do modo Normal.
-  assert.match(sit('Ana Teste', '2026-05-30').motivo.texto, /sábado/);
+  assert.match(sit('Ana Teste', '2026-12-08').motivo.texto, /Folga semanal da Turma A/);
+  assert.ok(r.avisos.some((a) => /Ana Teste: regra própria do modo Normal ignorada/.test(a)));
+  // Eva: agenda 5×2 com domingo de referência futuro (20/12): antes, dias da turma sem domingo.
+  assert.match(sit('Eva Fictícia', '2026-12-08').motivo.texto, /Folga fixa de terça/);
+  assert.ok(sit('Eva Fictícia', '2026-11-29').disponivel);
+  assert.equal(sit('Eva Fictícia', '2026-12-20').motivo.tipo, 'folga');
+  assert.match(sit('Eva Fictícia', '2026-12-24').motivo.texto, /mantém só a quinta/);
 });
 
-test('turma 5×2: referência vinda do ciclo de domingo, dias do cadastro e Dom/Seg', () => {
-  // Bruno: sem referência na turma; usa o ciclo de domingo (14/06) do cadastro.
-  assert.equal(sit('Bruno Exemplo', '2026-07-05').motivo.tipo, 'folga');
-  assert.match(sit('Bruno Exemplo', '2026-07-10').motivo.texto, /mantém só a sexta/);
-  assert.match(sit('Bruno Exemplo', '2026-07-15').motivo.texto, /Folga semanal da Turma B/);
-  // Fábio: "usar dias fixos do cadastro" = mesma regra do Normal; nenhuma vigência nova.
+test('turma 5×2: ciclo do cadastro, dias do cadastro, Dom/Seg, agenda fixa e fora da turma', () => {
+  // Bruno: sem referência na turma; usa o ciclo de domingo (14/06) do cadastro, a cada 3 semanas.
+  assert.equal(sit('Bruno Exemplo', '2026-12-20').motivo.tipo, 'folga');
+  assert.match(sit('Bruno Exemplo', '2026-12-23').motivo.texto, /mantém só a quarta/);
+  assert.match(sit('Bruno Exemplo', '2026-12-11').motivo.texto, /Folga semanal da Turma B/);
+  // Fábio: "usar dias fixos do cadastro".
   assert.equal(m.regras_folga.filter((g) => g.colaborador_id === pessoa('Fábio Demo').id).length, 1);
-  assert.match(sit('Fábio Demo', '2026-11-03').motivo.texto, /terça/);
-  // Gil: exceção Dom/Seg a partir de 06/12; antes, sem regra.
-  assert.ok(sit('Gil Amostra', '2026-11-30').disponivel);
+  assert.match(sit('Fábio Demo', '2026-12-08').motivo.texto, /terça/);
+  // Gil: exceção Dom/Seg; Júlia: agenda 5×2 de dias fixos (Dom/Seg), ignora a quarta do cadastro.
   assert.match(sit('Gil Amostra', '2026-12-07').motivo.texto, /segunda/);
-  // Eva: sem referência na 1ª vigência vira folga fixa ter/qui; na 2ª ganha turma.
-  assert.match(sit('Eva Fictícia', '2026-11-03').motivo.texto, /Folga fixa de terça/);
-  assert.ok(sit('Eva Fictícia', '2026-11-01').disponivel);
-  assert.equal(sit('Eva Fictícia', '2026-12-06').motivo.tipo, 'folga');
+  assert.match(sit('Júlia Teste', '2026-12-06').motivo.texto, /domingo/);
+  assert.ok(sit('Júlia Teste', '2026-12-09').disponivel);
+  // Lia: agenda 5×2 em ciclo sem turma: quarta fixa + domingo a cada 21 dias desde 08/11.
+  assert.match(sit('Lia Exemplo', '2026-12-20').motivo.texto, /ciclo/);
+  assert.match(sit('Lia Exemplo', '2026-12-09').motivo.texto, /quarta/);
+  // Ivo (jovem aprendiz, regras próprias) não entra na lista de fora da escala 5×2.
+  const fora = r.avisos.find((a) => /^Fora da escala 5×2/.test(a));
+  assert.match(fora, /Carla D'Ávila, Davi Modelo, Helena Simulada, ana teste/);
+  assert.doesNotMatch(fora, /Ivo Teste|Lia Exemplo/);
 });
 
 test('modo Normal: fixa, ciclo legado em colunas e vários ciclos', () => {
@@ -240,7 +264,7 @@ test('determinístico e CLI grava o arquivo', () => {
     const previa = join(dir, 'previa.html');
     const log = execFileSync(process.execPath, [join(raiz, 'scripts/migracao/converter.mjs'), join(raiz, 'tests/migracao/export-ficticio.json'), saida,
       `--previa=${previa}`, '--previa-inicio=2026-11-04', '--semanas=2'], { encoding: 'utf8' });
-    assert.match(log, /10 colaboradores/);
+    assert.match(log, /12 colaboradores/);
     assert.match(log, /a partir de 2026-11-01/, 'prévia começa no domingo da semana');
     assert.equal(readFileSync(saida, 'utf8'), r.sql);
     assert.match(readFileSync(previa, 'utf8'), /<title>Prévia da migração<\/title>/);
@@ -248,20 +272,20 @@ test('determinístico e CLI grava o arquivo', () => {
 });
 
 test('prévia: grade por turma com domingo de folga, folga mantida e totais', () => {
-  const p = calcularPrevia(m, { inicio: '2026-11-01', semanas: 6 });
-  assert.equal(p.dias.length, 42);
+  const p = calcularPrevia(m, { inicio: '2026-11-01', semanas: 8 });
+  assert.equal(p.dias.length, 56);
   assert.deepEqual(p.grupos.map((g) => g.nome), ['Turma A', 'Turma B', 'Sem turma']);
   const linha = (nome) => p.grupos.flatMap((g) => g.linhas).find((l) => l.nome === nome);
   const cod = (nome, data) => linha(nome).celulas.find((c) => c.data === data).codigo;
   assert.equal(cod('Ana Teste', '2026-11-01'), 'D');
   assert.equal(cod('Ana Teste', '2026-11-05'), 'M');
   assert.equal(cod('Ana Teste', '2026-11-03'), '');
-  assert.equal(cod('Ana Teste', '2026-12-12'), 'F', 'regra nova a partir de 06/12');
-  assert.match(linha('Ana Teste').regra, /A partir de 06\/12/);
-  assert.equal(cod('Bruno Exemplo', '2026-11-04'), 'F');
+  assert.equal(cod('Ana Teste', '2026-11-10'), 'F');
+  assert.equal(cod('Eva Fictícia', '2026-12-20'), 'D', 'regra da turma a partir de 20/12');
+  assert.match(linha('Eva Fictícia').regra, /A partir de 20\/12/);
   assert.equal(cod('Helena Simulada', '2026-11-27'), 'E');
   const i = p.dias.indexOf('2026-11-01');
-  assert.equal(p.totais[i], 2, 'domingo 01/11: Ana (turma) e Davi (ciclo)');
+  assert.equal(p.totais[i], 4, 'domingo 01/11: Ana (turma), Davi (ciclo), Gil e Júlia (domingo fixo)');
   const html = gerarPrevia(m, r.avisos, { inicio: '2026-11-01', semanas: 1 });
   assert.match(html, /Carla D&#39;Ávila/, 'escapa HTML');
   assert.match(html, /aviso\(s\) da conversão/);
