@@ -350,13 +350,12 @@ function montarLayout(m, cfg, porNome, avisar) {
     else usados.set(id, onde);
   };
 
-  // Exceções de horário viram nota da pessoa no turno.
+  // Exceções de horário viram os campos entrada/intervalo/saída da pessoa no turno.
   const notas = new Map();
   for (const e of cfg.excecoes) {
-    const ent = hora(e.ent), sai = hora(e.sai), int = limpar(e.int);
-    const nota = [ent && sai ? `${ent} – ${sai}` : ent ? `entra ${ent}` : sai ? `sai ${sai}` : '', int ? `int. ${int}` : ''].filter(Boolean).join(' · ');
-    if (!nota) continue;
-    for (const nome of nomesUnicos(e.nomes || e.nome)) notas.set(normalizar(nome), { nota, nome });
+    const horario = Object.fromEntries([['entrada', hora(e.ent)], ['saida', hora(e.sai)], ['intervalo', cortar(limpar(e.int), 30)]].filter(([, v]) => v));
+    if (!Object.keys(horario).length) continue;
+    for (const nome of nomesUnicos(e.nomes || e.nome)) notas.set(normalizar(nome), { horario, nome });
   }
 
   cfg.turnos.forEach((t, i) => {
@@ -371,7 +370,9 @@ function montarLayout(m, cfg, porNome, avisar) {
       const pid = idPessoa(nomePessoa, nome || entrada);
       if (!pid) continue;
       marcar(pid, `turno ${nome || entrada}`);
-      m.padrao.turnos[id].push({ id: pid, nota: notas.get(normalizar(nomePessoa))?.nota || '' });
+      const proprio = Object.entries(notas.get(normalizar(nomePessoa))?.horario || {})
+        .filter(([k, v]) => v !== ({ entrada, saida, intervalo: cortar(t.int, 30) })[k]);
+      m.padrao.turnos[id].push({ id: pid, nota: '', ...Object.fromEntries(proprio) });
     }
   });
   for (const [chave, { nome }] of notas) {

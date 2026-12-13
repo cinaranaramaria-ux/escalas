@@ -181,3 +181,21 @@ test('horário de domingo: vale só no domingo e só para o turno que tem', () =
   assert.equal(R.horarioDomingo(ctx.turnos[0]), '');
   assert.equal(R.conteudoVazio('padrao', ctx).turnos[1].entrada, '14:00', 'o padrão mostra o horário normal');
 });
+
+test('horário próprio da pessoa: lê a observação antiga e grava em campos', () => {
+  assert.deepEqual(R.horarioDaNota('12:36 - 22:00 INT. 16:00/17:00'), { entrada: '12:36', saida: '22:00', intervalo: '16:00/17:00', resto: '' });
+  assert.deepEqual(R.horarioDaNota('sai 15h, cobre o caixa 3'), { saida: '15:00', resto: 'cobre o caixa 3' });
+  assert.deepEqual(R.horarioDaNota('até 14h'), { resto: 'até 14h' });
+  const ctx = cenario();
+  ctx.turnos[1] = { ...ctx.turnos[1], intervalo: '18:00/19:00', domingo_entrada: '13:00', domingo_saida: '21:20' };
+  ctx.padrao.turnos.t14 = [{ id: 'caio', nota: '14:00 - 22:20 INT. 17:00/18:00 · caixa 3' }];
+  const segunda = R.gerarDia('2026-11-09', ctx);
+  assert.deepEqual(segunda.turnos[1].pessoas[0], { id: 'caio', nome: 'Caio', nota: 'caixa 3', intervalo: '17:00/18:00' },
+    'igual ao turno não vira exceção; só o intervalo diferente fica');
+  const domingo = R.gerarDia('2026-11-08', ctx);
+  assert.equal(domingo.turnos[1].entrada, '13:00', 'no domingo a pessoa segue o horário de domingo do turno');
+  assert.equal(domingo.turnos[1].pessoas[0].entrada, undefined);
+  const padrao = R.conteudoParaPadrao(R.padraoParaConteudo(ctx.padrao, ctx));
+  assert.deepEqual(padrao.turnos.t14, [{ id: 'caio', nota: 'caixa 3', intervalo: '17:00/18:00' }], 'o padrão salvo passa a ter campos');
+  assert.equal(R.resumoExcecao({ nota: 'caixa 3', entrada: '10:00' }), 'entra 10:00 · caixa 3');
+});

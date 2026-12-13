@@ -57,7 +57,7 @@ export function dadosDemonstracao(hoje = hojeISO()) {
     conteudo: {
       turnos: {
         [id('t06')]: [{ id: id('diego') }, { id: id('elisa') }],
-        [id('t08')]: [{ id: id('ana') }, { id: id('bruno'), nota: 'saída 15h' }, { id: id('fabio') }],
+        [id('t08')]: [{ id: id('ana') }, { id: id('bruno'), nota: 'saída 15h · cobre o caixa 3' }, { id: id('fabio') }],
         [id('t14')]: [{ id: id('carla') }, { id: id('joao') }],
       },
       grupos: {

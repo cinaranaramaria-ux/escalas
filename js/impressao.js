@@ -1,6 +1,6 @@
 // Monta a versão impressa (A4) de uma escala publicada e abre a impressão do navegador.
 // Dois modelos: "Clássico" (igual à folha da versão antiga) e "Novo" (mais enxuto).
-import { dataPorExtenso, diaSemana, folgasDoDia } from './regras.js';
+import { dataPorExtenso, diaSemana, excecaoDaPessoa, folgasDoDia, resumoExcecao } from './regras.js';
 import { h, limpar } from './ui.js';
 
 export const TAMANHOS = {
@@ -20,7 +20,7 @@ export const modeloSalvo = () => (MODELOS[localStorage.getItem(CHAVE_MODELO)] ? 
 export const salvarModelo = (m) => localStorage.setItem(CHAVE_MODELO, m);
 
 // ───────────── Modelo novo ─────────────
-const nomesTurno = (t) => t.pessoas.map((p) => (p.nota ? `${p.nome} (${p.nota})` : p.nome)).join(' · ') || '—';
+const nomesTurno = (t) => t.pessoas.map((p) => { const r = resumoExcecao(p); return r ? `${p.nome} (${r})` : p.nome; }).join(' · ') || '—';
 
 function tabelaGrupo(g) {
   return h('table', { class: 'imp-tabela' },
@@ -57,21 +57,6 @@ function folhasNovo(conteudo) {
 // ───────────── Modelo clássico (cópia da folha antiga) ─────────────
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const maiusc = (s) => String(s || '').toLocaleUpperCase('pt-BR');
-
-/** Lê na nota da pessoa um horário diferente do turno ("10:00 – 16:00 · int. 13:00", "entra 09:00", "sai 15:00"). */
-export function horarioDaNota(nota) {
-  const r = {};
-  const resto = [];
-  for (const p of String(nota || '').split('·').map((s) => s.trim()).filter(Boolean)) {
-    let m;
-    if ((m = p.match(/^(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})$/))) { r.entrada = m[1]; r.saida = m[2]; }
-    else if ((m = p.match(/^int(?:ervalo|\.)?\s+(.+)$/i))) r.intervalo = m[1];
-    else if ((m = p.match(/^entra(?:da)?\s+(\d{1,2}:\d{2})$/i))) r.entrada = m[1];
-    else if ((m = p.match(/^sa(?:i|ída|ida)\s+(\d{1,2}:\d{2})$/i))) r.saida = m[1];
-    else resto.push(p);
-  }
-  return { ...r, resto: resto.join(' · ') };
-}
 
 /** Separa "07:00 – 15:20" em entrada e saída. */
 function separarHorario(texto) {
@@ -124,7 +109,7 @@ function folhasClassico(conteudo, cores) {
   const turnos = conteudo.turnos.filter((t) => t.pessoas.length).map((t) => {
     if (t.periodo === 'manha') cxManha += t.pessoas.length; else cxTarde += t.pessoas.length;
     return tabelaPessoas(t.nome, t.pessoas.map((p) => {
-      const n = horarioDaNota(p.nota);
+      const n = excecaoDaPessoa(p);
       return { nome: p.nome, nota: n.resto, cor: cor(p.id), entrada: n.entrada || t.entrada, intervalo: n.intervalo || t.intervalo, saida: n.saida || t.saida };
     }), 'shift-block');
   });

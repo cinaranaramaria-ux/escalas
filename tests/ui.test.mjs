@@ -85,7 +85,7 @@ await caso('gerar, explicar folga, publicar e montar impressão A4', async () =>
   assert.match(texto, /ESCALA DE TRABALHO — \d{2}\/\d{2}\/\d{4} \(TERÇA-FEIRA\)/);
   assert.match(texto, /COLABORADORESENTRADAINTERVALOSAÍDA/);
   assert.match(texto, /12:00 – 13:00/, 'intervalo do turno na coluna própria');
-  assert.match(texto, /BRUNO LIMA \(SAÍDA 15H\)/, 'nota que não é horário fica ao lado do nome');
+  assert.match(texto, /BRUNO LIMA \(COBRE O CAIXA 3\)\s*08:00\s*12:00 – 13:00\s*15:00/, 'saída própria na coluna; só a observação fica ao lado do nome');
   assert.match(texto, /QUANTIDADE DE FISCAIS1 PELA MANHÃ1 PELA TARDE\/NOITE/);
   // Férias não entram em FOLGAS (a demonstração tem alguém de férias de amanhã até 15 dias).
   const ferias = await p.evaluate(async (data) => {
@@ -184,6 +184,28 @@ await caso('usuário de leitura só consulta: sem Configurar e sem edição', as
   assert.equal(await p.getByRole('link', { name: /Configurar/ }).count(), 0);
   assert.equal(await p.getByRole('button', { name: 'Editar' }).count(), 0);
   await p.locator('#conteudo').getByRole('button', { name: 'Imprimir' }).waitFor();
+  await p.context().close();
+});
+
+await caso('horário próprio da pessoa: campos de entrada, intervalo e saída', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/dia/${terca}`);
+  await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  await p.getByRole('button', { name: /^Bruno Lima, .*Abrir ações/ }).click();
+  await p.getByRole('button', { name: /Horário e observação/ }).click();
+  const dlg = p.getByRole('dialog');
+  assert.equal(await dlg.getByLabel('Saída').inputValue(), '15:00', 'observação antiga vira campo');
+  assert.equal(await dlg.getByLabel('Observação (opcional)').inputValue(), 'cobre o caixa 3');
+  await dlg.getByLabel('Entrada').fill('09:00');
+  await dlg.getByLabel('Início do intervalo').fill('13:00');
+  await dlg.getByLabel('Fim do intervalo').fill('14:00');
+  await dlg.getByRole('button', { name: 'Salvar' }).click();
+  await p.getByText('09:00 – 15:00 · int. 13:00/14:00 · cobre o caixa 3').waitFor();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  const bruno = await p.evaluate(async (data) => (await window.__escalasDemo.listar('escalas', { filtro: { data } }))[0].rascunho.turnos
+    .flatMap((t) => t.pessoas).find((x) => x.nome === 'Bruno Lima'), terca);
+  assert.deepEqual([bruno.entrada, bruno.intervalo, bruno.saida, bruno.nota], ['09:00', '13:00/14:00', '15:00', 'cobre o caixa 3']);
   await p.context().close();
 });
 

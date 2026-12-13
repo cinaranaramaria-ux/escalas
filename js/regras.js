@@ -188,7 +188,7 @@ export function previsao(colaborador, inicio, dias, ctx) {
 // ───────────── Conteúdo da escala ─────────────
 // conteudo = {
 //   data, feriado: {nome}|null, observacoes,
-//   turnos: [{id, nome, entrada, saida, periodo, intervalo, pessoas: [{id, nome, nota}]}],
+//   turnos: [{id, nome, entrada, saida, periodo, intervalo, pessoas: [{id, nome, nota, entrada?, intervalo?, saida?}]}],
 //   grupos: [{id, nome, colunas, pagina, linhas: [{id, nome, valores: {}}]}],
 //   folgas: [{id, nome, motivo: {tipo, texto}}],
 // }
@@ -199,6 +199,51 @@ export const horarioTurno = (t) => `${t.entrada.slice(0, 5)} – ${t.saida.slice
 const turnosAtivos = (turnos) => turnos.filter((t) => t.ativo !== false)
   .sort((a, b) => a.ordem - b.ordem || a.entrada.localeCompare(b.entrada));
 const gruposOrdenados = (grupos) => [...grupos].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
+
+// ───────────── Horário próprio da pessoa no turno ─────────────
+// pessoa no turno: {id, nome, nota, entrada?, intervalo?, saida?}. Vazio = horário do turno.
+const CAMPOS_HORARIO = ['entrada', 'intervalo', 'saida'];
+const H = String.raw`(\d{1,2})(?::(\d{2})|h(\d{2})?)`;
+const hhmm = (m, i) => `${m[i].padStart(2, '0')}:${m[i + 1] || m[i + 2] || '00'}`;
+
+/**
+ * Lê horários escritos na observação (formato antigo): "12:36 - 22:00 INT. 16:00/17:00",
+ * "10:00 – 16:00 · int. 13:00", "entra 09:00", "sai 15h". O que não é horário fica em resto.
+ */
+export function horarioDaNota(nota) {
+  let s = ` ${String(nota || '')} `;
+  const r = {};
+  const tirar = (re, fn) => { const m = s.match(re); if (m) { fn(m); s = s.replace(m[0], ' '); } };
+  tirar(new RegExp(String.raw`\bint(?:ervalo|\.)?\s*:?\s*${H}(?:\s*(?:\/|–|-|às|a)\s*${H})?`, 'i'),
+    (m) => { r.intervalo = m[4] ? `${hhmm(m, 1)}/${hhmm(m, 4)}` : hhmm(m, 1); });
+  tirar(new RegExp(String.raw`${H}\s*(?:–|-|às|a)\s*${H}`, 'i'), (m) => { r.entrada = hhmm(m, 1); r.saida = hhmm(m, 4); });
+  tirar(new RegExp(String.raw`\bentra(?:da)?\s*(?:às|:)?\s*${H}`, 'i'), (m) => { r.entrada = hhmm(m, 1); });
+  tirar(new RegExp(String.raw`\bsa(?:i|ída|ida)\s*(?:às|:)?\s*${H}`, 'i'), (m) => { r.saida = hhmm(m, 1); });
+  const resto = s.replace(/[()]/g, ' ').split(/\s*[·;,]\s*|\s+-\s+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' · ');
+  return { ...r, resto };
+}
+
+/** Horário próprio da pessoa: usa os campos; se não houver, lê da observação antiga. */
+export function excecaoDaPessoa(p) {
+  if (CAMPOS_HORARIO.some((k) => p[k])) return { entrada: p.entrada || '', intervalo: p.intervalo || '', saida: p.saida || '', resto: p.nota || '' };
+  const n = horarioDaNota(p.nota);
+  return { entrada: n.entrada || '', intervalo: n.intervalo || '', saida: n.saida || '', resto: n.resto };
+}
+
+/** Pessoa com os horários em campos; descarta o que é igual ao horário do turno. */
+export function pessoaNoTurno(item, nome, turno) {
+  const e = excecaoDaPessoa(item);
+  const p = { id: item.id, nome, nota: e.resto };
+  for (const k of CAMPOS_HORARIO) if (e[k] && e[k] !== (turno?.[k] || '').slice(0, k === 'intervalo' ? 30 : 5)) p[k] = e[k];
+  return p;
+}
+
+/** Texto curto do horário próprio, para mostrar na tela. Ex.: "entra 10:00 · int. 16:00/17:00". */
+export function resumoExcecao(p) {
+  const e = excecaoDaPessoa(p);
+  return [e.entrada && e.saida ? `${e.entrada} – ${e.saida}` : e.entrada ? `entra ${e.entrada}` : e.saida ? `sai ${e.saida}` : '',
+    e.intervalo ? `int. ${e.intervalo}` : '', e.resto].filter(Boolean).join(' · ');
+}
 
 /** O turno com o horário que vale na data: no domingo, usa o horário de domingo se houver. */
 export function turnoNaData(t, data) {
@@ -251,7 +296,7 @@ export function gerarDia(data, ctx) {
   for (const turno of conteudo.turnos) {
     for (const item of padrao.turnos?.[turno.id] || []) {
       const c = aceitar(item);
-      if (c) turno.pessoas.push({ id: c.id, nome: c.nome, nota: item.nota || '' });
+      if (c) turno.pessoas.push(pessoaNoTurno(item, c.nome, (ctx.turnos || []).find((t) => t.id === turno.id)));
     }
   }
   for (const grupo of conteudo.grupos) {
@@ -366,14 +411,14 @@ export function remover(conteudo, pessoaId) {
 }
 
 // ───────────── Padrão da escala ─────────────
-// padrao = { turnos: {turnoId: [{id, nota}]}, grupos: {grupoId: [{id, valores}]} }
+// padrao = { turnos: {turnoId: [{id, nota, entrada?, intervalo?, saida?}]}, grupos: {grupoId: [{id, valores}]} }
 
 export function padraoParaConteudo(padrao, ctx) {
   const c = conteudoVazio('padrao', { ...ctx, feriados: [] });
   const porId = new Map((ctx.colaboradores || []).map((x) => [x.id, x]));
   for (const t of c.turnos) {
     t.pessoas = (padrao?.turnos?.[t.id] || []).filter((i) => porId.has(i.id))
-      .map((i) => ({ id: i.id, nome: porId.get(i.id).nome, nota: i.nota || '' }));
+      .map((i) => pessoaNoTurno(i, porId.get(i.id).nome, t));
   }
   for (const g of c.grupos) {
     g.linhas = (padrao?.grupos?.[g.id] || []).filter((i) => porId.has(i.id))
@@ -384,7 +429,11 @@ export function padraoParaConteudo(padrao, ctx) {
 
 export function conteudoParaPadrao(conteudo) {
   return {
-    turnos: Object.fromEntries(conteudo.turnos.map((t) => [t.id, t.pessoas.map((p) => ({ id: p.id, nota: p.nota || '' }))])),
+    turnos: Object.fromEntries(conteudo.turnos.map((t) => [t.id, t.pessoas.map((p) => {
+      const item = { id: p.id, nota: p.nota || '' };
+      for (const k of CAMPOS_HORARIO) if (p[k]) item[k] = p[k];
+      return item;
+    })])),
     grupos: Object.fromEntries(conteudo.grupos.map((g) => [g.id, g.linhas.map((l) => ({ id: l.id, valores: l.valores || {} }))])),
   };
 }

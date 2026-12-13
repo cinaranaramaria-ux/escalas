@@ -58,7 +58,7 @@ Nada aqui acessa banco ou rede: você roda a consulta no projeto antigo, o conve
 | `cfg_alertas.feriados` (dos dois modos) | `feriados` | União por data; nome diferente na mesma data → fica o do modo Normal, com aviso. |
 | `cfg_turnos` | `turnos` | `ent`/`sai` → `entrada`/`saida`; `tarde_noite` → `tarde`; sem período: antes das 11h = manhã; `int` → `intervalo` (até 30 caracteres). Ordem da lista. Sem horário válido: descartado. |
 | `defaultPessoas` | `padrao.conteudo.turnos[turno]` | Nomes ligados aos cadastros pelo nome (sem acento/maiúsculas). |
-| `cfg_excecoes_padrao` | `nota` da pessoa no padrão do turno | Ex.: `07:00 – 16:20 · int. 12:00/14:00`. |
+| `cfg_excecoes_padrao` | `entrada`, `intervalo` e `saida` da pessoa no padrão do turno | Só o que difere do turno. Ex.: `{ entrada: '07:00', saida: '16:20', intervalo: '12:00/14:00' }`. |
 | `cfg_fiscais_padrao` | bloco "Fiscais" (`grupos`, 1ª folha) + padrão | Colunas `Horário` (`ent – sai`) e `Intervalo`. |
 | `cfg_tabelas_extras` | `grupos` (2ª folha) + padrão | `titulo` → `nome`; 1ª coluna (nome da pessoa) sai das colunas; até 6 colunas; valores até 40 caracteres. |
 
@@ -75,7 +75,7 @@ Nada aqui acessa banco ou rede: você roda a consulta no projeto antigo, o conve
 4. **Ausências de motivo não reconhecido viram "licença"**, com aviso por item para corrigir depois na ficha.
 5. **Membro de turma sem domingo de referência** (nem na agenda, nem na turma, nem no cadastro): a v2 exige a referência, então vira folga fixa nos dois dias da turma, sem domingos, com aviso. Na versão antiga essa pessoa também nunca folgava domingo.
 6. **Pessoas com mais de um ciclo**: fica só o primeiro; ciclo de múltiplo de 7 cuja data-base cai em outro dia da semana (nunca dava folga) é descartado; ciclo que não é múltiplo de 7 é migrado, mas na v2 folga em todo dia do ciclo (a antiga exigia também o dia da semana).
-7. **Exceções de horário viram nota no turno** e **fiscais viram o bloco "Fiscais"** na primeira folha com colunas Horário e Intervalo; tabelas extras vão para a segunda folha.
+7. **Exceções de horário viram os campos de horário da pessoa no turno** e **fiscais viram o bloco "Fiscais"** na primeira folha com colunas Horário e Intervalo; tabelas extras vão para a segunda folha.
 8. **Nomes repetidos**: o padrão antigo ligava pessoas pelo nome; com dois cadastros de mesmo nome, o padrão aponta para o primeiro.
 9. **Folgas extras de quem está no 5×2**: a versão antiga as ignorava na escala 5×2; a v2 aplica todas. Confira na prévia (código **E**) e apague na ficha as que não valem mais.
 10. **Escalas publicadas antigas não migram** (como combinado). Se precisar do histórico, dá para estender o export e converter depois.

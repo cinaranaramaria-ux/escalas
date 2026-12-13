@@ -1,5 +1,5 @@
 // Editor da escala, usado na Escala do dia e no Padrão da escala.
-import { feriasDoDia, folgasDoDia, horarioTurno, locais, mover, remover, situacao } from '../regras.js';
+import { excecaoDaPessoa, feriasDoDia, folgasDoDia, horarioTurno, locais, mover, remover, resumoExcecao, situacao } from '../regras.js';
 import { ctx, estado } from '../store.js';
 import { botao, botaoIcone, campo, confirmar, dialogo, escolherAcao, h, icone, limpar } from '../ui.js';
 
@@ -42,16 +42,41 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
   }
 
   async function editarNota(turnoId, pessoa) {
-    const entrada = h('input', { type: 'text', value: pessoa.nota || '', maxlength: 60, placeholder: 'Ex.: saída 15h, cobre o caixa 3' });
+    const turno = atual.turnos.find((t) => t.id === turnoId);
+    const e = excecaoDaPessoa(pessoa);
+    const [intIni = '', intFim = ''] = (e.intervalo.match(/\d{2}:\d{2}/g) || []);
+    const [tIntIni = '', tIntFim = ''] = (String(turno.intervalo || '').match(/\d{1,2}:\d{2}/g) || []);
+    const hora = (valor, rotulo) => h('input', { type: 'time', value: valor, 'aria-label': rotulo });
+    const entrada = hora(e.entrada, 'Entrada');
+    const saida = hora(e.saida, 'Saída');
+    const ini = hora(intIni, 'Início do intervalo');
+    const fim = hora(intFim, 'Fim do intervalo');
+    const nota = h('input', { type: 'text', value: e.resto, maxlength: 60, placeholder: 'Ex.: cobre o caixa 3' });
+    const doTurno = (v) => (v ? `No turno: ${v}` : 'O turno não define');
+    const limparHorarios = h('button', { type: 'button', class: 'btn btn-pequeno', onclick: () => { [entrada, saida, ini, fim].forEach((x) => { x.value = ''; }); } }, 'Usar o horário do turno');
     const ok = await dialogo({
-      titulo: `Observação para ${pessoa.nome}`,
-      corpo: campo('Aparece ao lado do nome, também na impressão', entrada),
+      titulo: `Horário de ${pessoa.nome}`,
+      corpo: h('div', { class: 'pilha' },
+        h('p', { class: 'dica' }, 'Preencha só o que for diferente do turno. Campo vazio = horário do turno. Sai assim nas colunas da impressão.'),
+        h('div', { class: 'form-grade duas' },
+          campo('Entrada', entrada, doTurno(turno.entrada)),
+          campo('Saída', saida, doTurno(turno.saida)),
+          campo('Início do intervalo', ini, doTurno(tIntIni)),
+          campo('Fim do intervalo', fim, doTurno(tIntFim))),
+        limparHorarios,
+        campo('Observação (opcional)', nota, 'Aparece ao lado do nome, também na impressão.')),
       acoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Salvar', tipo: 'primario', valor: true }],
     });
     if (!ok) return;
     const novo = structuredClone(atual);
     const p = novo.turnos.find((t) => t.id === turnoId).pessoas.find((x) => x.id === pessoa.id);
-    p.nota = entrada.value.trim();
+    const igual = (v, base) => !v || v === String(base || '').slice(0, 5);
+    p.nota = nota.value.trim();
+    p.entrada = igual(entrada.value, turno.entrada) ? '' : entrada.value;
+    p.saida = igual(saida.value, turno.saida) ? '' : saida.value;
+    const intervalo = ini.value && fim.value ? `${ini.value}/${fim.value}` : ini.value || fim.value;
+    p.intervalo = !intervalo || (ini.value === tIntIni.padStart(5, '0') && fim.value === tIntFim.padStart(5, '0')) ? '' : intervalo;
+    for (const k of ['entrada', 'saida', 'intervalo']) if (!p[k]) delete p[k];
     mudar(novo);
   }
 
@@ -59,7 +84,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     if (!editavel) return;
     const opcoes = [
       { valor: 'mover', texto: 'Mover para…', dica: 'Outro turno, bloco ou folga', icone: 'mover' },
-      local.tipo === 'turno' ? { valor: 'nota', texto: pessoa.nota ? 'Editar observação' : 'Adicionar observação', dica: 'Ex.: saída 15h', icone: 'nota' } : null,
+      local.tipo === 'turno' ? { valor: 'nota', texto: 'Horário e observação', dica: 'Entrada, intervalo e saída diferentes do turno', icone: 'nota' } : null,
       ehDia ? { valor: 'folga', texto: 'Marcar folga neste dia', dica: 'Vai para a lista de folgas', icone: 'folga' } : null,
       { valor: 'remover', texto: 'Tirar da escala', dica: 'A pessoa fica sem lugar neste dia', icone: 'lixo', perigo: true },
     ].filter(Boolean);
@@ -167,7 +192,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     'aria-label': editavel ? `${pessoa.nome}, ${local.nome}. Abrir ações` : undefined,
     onclick: extra.aoClicar || (() => acoesPessoa(pessoa, local)),
   },
-  h('span', { class: 'pessoa-nome' }, pessoa.nome, extra.nota || pessoa.nota ? h('span', { class: 'pessoa-nota' }, extra.nota || pessoa.nota) : null),
+  h('span', { class: 'pessoa-nome' }, pessoa.nome, (() => { const n = extra.nota || (local.tipo === 'turno' ? resumoExcecao(pessoa) : pessoa.nota); return n ? h('span', { class: 'pessoa-nota' }, n) : null; })()),
   editavel ? icone('mover') : extra.clicavel ? icone('porque') : null), pessoa, local.id);
 
   function blocoTurno(t) {

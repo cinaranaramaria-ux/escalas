@@ -28,3 +28,8 @@
 ## 2026-12-11 — Horário diferente no domingo
 - Turno pode ter entrada, saída e intervalo próprios no domingo (ex.: 12:36 na semana, 11:36 no domingo). Só as escalas de domingo geradas depois usam esse horário; dias já gerados ou publicados não mudam. Migração `005_horario_domingo.sql` (só acrescenta colunas); o site só envia os campos quando usados.
 - Validação: teste de regra (domingo usa o horário próprio, outros dias e o padrão não) e teste de interface (cadastro e geração de um domingo). Os 14 testes de regras e os 11 casos de interface passaram.
+
+## 2026-12-13 — Horário próprio da pessoa em campos
+- Na escala e no padrão, "Horário e observação" tem campos de entrada, início e fim do intervalo e saída (vazio = horário do turno), além da observação. Na impressão clássica cada campo vai para a sua coluna; ao lado do nome fica só a observação.
+- Observações antigas com horário escrito ("12:36 - 22:00 INT. 16:00/17:00", "saída 15h") são lidas e separadas em campos ao gerar o dia, ao abrir o padrão e ao imprimir, inclusive em dias já publicados. O que é igual ao turno é descartado, para a pessoa seguir o horário de domingo do turno. O conversor de migração já grava em campos.
+- Validação: 15 testes de regras, 12 de migração e 12 casos de interface passaram (dados de demonstração).

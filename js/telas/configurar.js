@@ -45,7 +45,7 @@ function turnos(raiz) {
     comoFunciona('turnos', 'O que são turnos',
       h('p', null, 'Turnos são os horários de trabalho que aparecem na escala, na ordem desta lista. Exemplo: 06:00 – 14:20, 08:00 – 16:20, 14:00 – 22:20.'),
       h('p', null, 'Se o turno tem outro horário no domingo (ex.: 12:36 na semana e 11:36 no domingo), marque "Horário diferente no domingo" ao editar.'),
-      h('p', null, 'Exceções individuais (ex.: "saída 15h") são anotadas na própria escala, no nome da pessoa.')),
+      h('p', null, 'Horário diferente de uma pessoa (ex.: sai às 15:00, intervalo 16:00/17:00): toque no nome, na escala ou no padrão, e use "Horário e observação". Cada campo vai para a sua coluna na impressão.')),
     h('section', { class: 'cartao' },
       h('header', { class: 'cartao-topo' }, h('h2', null, 'Turnos'), botao('Novo turno', { tipo: 'primario', icone: 'mais', class: 'btn-pequeno', aoClicar: () => editar(null) })),
       estado.turnos.length ? h('ul', { class: 'lista' }, estado.turnos.map((t, i) => h('li', { class: 'item-lista' },

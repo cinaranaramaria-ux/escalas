@@ -226,8 +226,9 @@ test('feriados, turnos, blocos e padrão', () => {
   assert.equal(m.feriados[0].nome, 'Proclamação da República');
   assert.deepEqual(m.turnos.map((t) => [t.nome, t.periodo]), [['Turno 06:00H', 'manha'], ['Turno 12:40H', 'tarde']]);
   const [t06] = m.turnos;
-  assert.deepEqual(m.padrao.turnos[t06.id].map((p) => [p.id, p.nota]),
-    [[pessoa('Ana Teste').id, ''], [pessoa("Carla D'Ávila").id, '07:00 – 16:20']]);
+  assert.deepEqual(m.padrao.turnos[t06.id], [
+    { id: pessoa('Ana Teste').id, nota: '' },
+    { id: pessoa("Carla D'Ávila").id, nota: '', entrada: '07:00', saida: '16:20' }]);
   const fiscais = m.grupos.find((g) => g.nome === 'Fiscais');
   assert.equal(fiscais.pagina, 1);
   assert.deepEqual(m.padrao.grupos[fiscais.id][0].valores, { Horário: '07:00 – 15:20', Intervalo: '12:00/13:00' });
