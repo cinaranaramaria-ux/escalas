@@ -135,6 +135,22 @@ test('mover tira a pessoa de onde estava; duplicação gera aviso que bloqueia',
   assert.match(dup.texto, /Ana aparece em mais de um lugar/);
 });
 
+test('reordenar muda a posição só dentro do turno ou bloco e vale para o padrão e o dia gerado', () => {
+  const ctx = cenario();
+  const base = { turnos: [{ id: 'tA', pessoas: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }, { id: 'c', nome: 'C' }] }], grupos: [{ id: 'gA', linhas: [{ id: 'x', nome: 'X' }, { id: 'y', nome: 'Y' }] }], folgas: [] };
+  assert.deepEqual(R.reordenar(base, 'tA', 'c', 0).turnos[0].pessoas.map((p) => p.id), ['c', 'a', 'b']);
+  assert.deepEqual(R.reordenar(base, 'tA', 'a', 99).turnos[0].pessoas.map((p) => p.id), ['b', 'c', 'a']);
+  assert.deepEqual(R.reordenar(base, 'gA', 'y', -1).grupos[0].linhas.map((p) => p.id), ['y', 'x']);
+  assert.deepEqual(base.turnos[0].pessoas.map((p) => p.id), ['a', 'b', 'c'], 'não altera o original');
+
+  // No padrão: a nova ordem é gravada e o dia gerado segue a mesma ordem.
+  const tId = ctx.turnos[0].id;
+  const ids = ctx.colaboradores.slice(0, 3).map((x) => x.id);
+  const c = R.padraoParaConteudo({ turnos: { [tId]: ids.map((id) => ({ id, nota: '' })) }, grupos: {} }, ctx);
+  const padrao = R.conteudoParaPadrao(R.reordenar(c, tId, ids[2], 0));
+  assert.deepEqual(padrao.turnos[tId].map((p) => p.id), [ids[2], ids[0], ids[1]]);
+});
+
 test('aviso de pessoas disponíveis fora da escala', () => {
   const ctx = cenario();
   const dia = R.gerarDia('2026-11-04', ctx); // quarta: Bia, Caio e Eva disponíveis

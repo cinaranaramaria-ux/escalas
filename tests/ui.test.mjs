@@ -209,6 +209,24 @@ await caso('horário próprio da pessoa: campos de entrada, intervalo e saída',
   await p.context().close();
 });
 
+await caso('padrão: setas mudam a ordem dos nomes e a ordem é salva', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/configurar/padrao`);
+  const bloco = p.locator('section.bloco-escala').filter({ has: p.locator('li.linha-pessoa:nth-child(2)') }).first();
+  const nomes = () => bloco.locator('.pessoa-nome').evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+  await bloco.locator('.pessoa-nome').first().waitFor();
+  const antes = await nomes();
+  assert.equal(await bloco.getByRole('button', { name: `Subir ${antes[0]}` }).isDisabled(), true, 'primeiro não sobe');
+  await bloco.getByRole('button', { name: `Descer ${antes[0]}` }).click();
+  assert.deepEqual((await nomes()).slice(0, 2), [antes[1], antes[0]]);
+  await p.getByRole('button', { name: 'Salvar padrão' }).click();
+  await p.getByText('Padrão salvo.', { exact: true }).waitFor();
+  await p.reload();
+  await bloco.locator('.pessoa-nome').first().waitFor();
+  assert.deepEqual((await nomes()).slice(0, 2), [antes[1], antes[0]], 'ordem mantida após recarregar');
+  await p.context().close();
+});
+
 await caso('turno com horário diferente no domingo: cadastro e escala de domingo', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/configurar/turnos`);

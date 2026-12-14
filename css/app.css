@@ -355,6 +355,10 @@ button.item-lista:hover { background: var(--superficie-2); }
 .pessoa .pessoa-nome { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .pessoa .pessoa-nota { display: block; font-weight: 400; font-size: .82rem; color: var(--texto-2); }
 .pessoa.arrastando { opacity: .4; }
+.linha-pessoa { display: flex; align-items: center; gap: 2px; }
+.linha-pessoa .pessoa { flex: 1; min-width: 0; }
+.seta-ordem:disabled { opacity: .25; }
+.soltar-aqui { box-shadow: 0 -3px 0 var(--primaria); }
 .pessoa-folga { background: var(--folga-suave); }
 .pessoa-folga.tipo-ferias, .pessoa-folga.tipo-licenca { background: var(--ferias-suave); }
 .pessoa-folga.tipo-atestado { background: var(--perigo-suave); }

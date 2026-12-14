@@ -402,6 +402,21 @@ export function mover(conteudo, pessoa, destino, motivoFolga) {
   return novo;
 }
 
+/**
+ * Muda a posição de uma pessoa dentro do mesmo turno ou bloco.
+ * `para` é o índice final na lista (limitado às pontas). A ordem vale para a impressão
+ * e, no padrão, para as escalas geradas a partir dele.
+ */
+export function reordenar(conteudo, localId, pessoaId, para) {
+  const novo = structuredClone(conteudo);
+  const lista = novo.turnos.find((t) => t.id === localId)?.pessoas || novo.grupos.find((g) => g.id === localId)?.linhas;
+  const de = lista ? lista.findIndex((p) => p.id === pessoaId) : -1;
+  if (de < 0) return novo;
+  const [p] = lista.splice(de, 1);
+  lista.splice(Math.max(0, Math.min(para, lista.length)), 0, p);
+  return novo;
+}
+
 export function remover(conteudo, pessoaId) {
   const novo = structuredClone(conteudo);
   novo.turnos.forEach((t) => { t.pessoas = t.pessoas.filter((p) => p.id !== pessoaId); });

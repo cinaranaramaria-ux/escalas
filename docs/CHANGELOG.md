@@ -33,3 +33,7 @@
 - Na escala e no padrão, "Horário e observação" tem campos de entrada, início e fim do intervalo e saída (vazio = horário do turno), além da observação. Na impressão clássica cada campo vai para a sua coluna; ao lado do nome fica só a observação.
 - Observações antigas com horário escrito ("12:36 - 22:00 INT. 16:00/17:00", "saída 15h") são lidas e separadas em campos ao gerar o dia, ao abrir o padrão e ao imprimir, inclusive em dias já publicados. O que é igual ao turno é descartado, para a pessoa seguir o horário de domingo do turno. O conversor de migração já grava em campos.
 - Validação: 15 testes de regras, 12 de migração e 12 casos de interface passaram (dados de demonstração).
+
+## 2026-12-13 — Ordem dos nomes no padrão e no dia
+- Setas de subir e descer ao lado de cada nome nos turnos e blocos, no Padrão da escala e na Escala do dia. No computador, também dá para arrastar um nome para cima de outro. A ordem é a da impressão e das escalas geradas a partir do padrão.
+- Validação: 16 testes de regras e 13 casos de interface passaram (dados de demonstração).

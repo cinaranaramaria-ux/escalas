@@ -143,6 +143,7 @@ function padrao(raiz) {
   limpar(raiz,
     comoFunciona('padrao', 'O que é o padrão da escala',
       h('p', null, 'É a escala de um dia comum: quem trabalha em cada turno e bloco. Ao gerar um dia ou o mês, o sistema copia o padrão e tira quem está de folga, férias ou afastado naquela data.'),
+      h('p', null, 'A ordem dos nomes é a da impressão. Use as setas ao lado de cada nome para subir ou descer; no computador, também dá para arrastar um nome para cima de outro.'),
       h('div', { class: 'exemplo' }, h('strong', null, 'Exemplo'), 'Coloque todos que costumam trabalhar às 08:00, mesmo os que folgam às terças. Numa terça, quem folga sai sozinho e aparece em "Folgas".')),
     !estado.turnos.length ? aviso('alerta', 'Cadastre os turnos primeiro. ', h('a', { href: '#/configurar/turnos' }, 'Ir para Turnos')) : null,
     editor.elemento,

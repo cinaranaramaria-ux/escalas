@@ -1,5 +1,5 @@
 // Editor da escala, usado na Escala do dia e no Padrão da escala.
-import { excecaoDaPessoa, feriasDoDia, folgasDoDia, horarioTurno, locais, mover, remover, resumoExcecao, situacao } from '../regras.js';
+import { excecaoDaPessoa, feriasDoDia, folgasDoDia, horarioTurno, locais, mover, remover, reordenar, resumoExcecao, situacao } from '../regras.js';
 import { ctx, estado } from '../store.js';
 import { botao, botaoIcone, campo, confirmar, dialogo, escolherAcao, h, icone, limpar } from '../ui.js';
 
@@ -185,6 +185,29 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     return el;
   };
 
+  // Soltar em cima de um nome: entra naquela posição (reordena se vier da mesma lista).
+  const posicaoSoltar = (el, destino, indice) => {
+    if (!editavel || destino.tipo === 'folga') return el;
+    el.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('soltar-aqui'); });
+    el.addEventListener('dragleave', () => el.classList.remove('soltar-aqui'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.remove('soltar-aqui');
+      try {
+        const p = JSON.parse(e.dataTransfer.getData('text/plain'));
+        const base = p.origemId === destino.id ? atual : mover(atual, p, destino, undefined);
+        mudar(reordenar(base, destino.id, p.id, indice));
+      } catch { /* arrasto de outra origem */ }
+    });
+    return el;
+  };
+
+  const setas = (local, pessoa, i, total) => (editavel && total > 1 ? [
+    botaoIcone('esquerda', `Subir ${pessoa.nome}`, () => mudar(reordenar(atual, local.id, pessoa.id, i - 1)), { class: 'pequeno seta-ordem', disabled: i === 0, style: { transform: 'rotate(90deg)' } }),
+    botaoIcone('direita', `Descer ${pessoa.nome}`, () => mudar(reordenar(atual, local.id, pessoa.id, i + 1)), { class: 'pequeno seta-ordem', disabled: i === total - 1, style: { transform: 'rotate(90deg)' } }),
+  ] : null);
+
   // ───── Desenho ─────
   const chipPessoa = (pessoa, local, extra = {}) => arrastavel(h(editavel || extra.clicavel ? 'button' : 'div', {
     type: editavel || extra.clicavel ? 'button' : undefined,
@@ -198,7 +221,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
   function blocoTurno(t) {
     const local = { tipo: 'turno', id: t.id, nome: t.nome };
     const lista = destinoSoltar(h('ul', { class: 'pessoas', 'aria-label': `Pessoas em ${t.nome}` },
-      t.pessoas.length ? t.pessoas.map((p) => h('li', null, chipPessoa(p, local))) : h('li', { class: 'vazio-bloco' }, editavel ? 'Ninguém ainda.' : 'Ninguém escalado.')), local);
+      t.pessoas.length ? t.pessoas.map((p, i) => posicaoSoltar(h('li', { class: 'linha-pessoa' }, chipPessoa(p, local), setas(local, p, i, t.pessoas.length)), local, i)) : h('li',{ class: 'vazio-bloco' }, editavel ? 'Ninguém ainda.' : 'Ninguém escalado.')), local);
     return h('section', { class: 'cartao bloco-escala', 'aria-label': t.nome },
       h('header', { class: 'cartao-topo' },
         h('div', { style: { flex: '1' } },
@@ -213,7 +236,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     const local = { tipo: 'grupo', id: g.id, nome: g.nome };
     const tabela = h('table', { class: 'tabela-grupo' },
       h('thead', null, h('tr', null, h('th', null, 'Nome'), g.colunas.map((c) => h('th', null, c)), editavel ? h('th', { class: 'sr' }, 'Ações') : null)),
-      h('tbody', null, g.linhas.length ? g.linhas.map((l) => h('tr', null,
+      h('tbody', null, g.linhas.length ? g.linhas.map((l, i) => posicaoSoltar(h('tr', null,
         h('td', null, editavel ? chipPessoa(l, local) : l.nome),
         g.colunas.map((col) => h('td', null, editavel
           ? h('input', {
@@ -226,7 +249,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
             },
           })
           : (l.valores?.[col] || '—'))),
-        editavel ? h('td', { class: 'acoes-linha' }, botaoIcone('lixo', `Tirar ${l.nome} de ${g.nome}`, () => mudar(remover(atual, l.id)), { class: 'pequeno' })) : null))
+        editavel ? h('td', { class: 'acoes-linha' }, setas(local, l, i, g.linhas.length), botaoIcone('lixo', `Tirar ${l.nome} de ${g.nome}`, () => mudar(remover(atual, l.id)), { class: 'pequeno' })) : null), local, i))
         : h('tr', null, h('td', { colspan: g.colunas.length + 2, class: 'vazio-bloco' }, 'Ninguém neste bloco.'))));
     return destinoSoltar(h('section', { class: 'cartao bloco-escala bloco-largo', 'aria-label': g.nome },
       h('header', { class: 'cartao-topo' }, h('h3', null, g.nome), h('span', { class: 'contagem' }, String(g.linhas.length))),
