@@ -185,6 +185,15 @@ test('copiar dia: mesma escala na nova data, sem quem folga nela', () => {
   const domingo = R.copiarDia(origem, '2026-11-08', ctx);
   assert.equal(domingo.conteudo.turnos[1].entrada, '13:00');
 
+  // Cópia exata: todos ficam onde estavam, mesmo quem folga na nova data; turno no horário dela.
+  const exata = R.copiarDiaExato(origem, '2026-11-08', ctx);
+  assert.deepEqual(nomes(exata), nomes(origem));
+  assert.deepEqual(exata.folgas, origem.folgas);
+  assert.equal(exata.data, '2026-11-08');
+  assert.equal(exata.turnos[1].entrada, '13:00');
+  assert.equal(exata.observacoes, 'Inventário às 7h');
+  assert.equal(origem.data, '2026-11-04', 'não altera a origem');
+
   // Folga marcada à mão é copiada se a pessoa estiver livre.
   const comFolga = R.mover(origem, { id: 'eva', nome: 'Eva' }, { tipo: 'folga' });
   const copia = R.copiarDia(comFolga, '2026-11-11', ctx).conteudo;

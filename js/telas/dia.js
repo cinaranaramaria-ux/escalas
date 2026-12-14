@@ -1,13 +1,14 @@
 // Escala do dia: ver, gerar, ajustar, publicar e imprimir.
 import { definirGuarda } from '../app.js';
 import { MODELOS, TAMANHOS, imprimir, modeloSalvo, salvarModelo, salvarTamanho, tamanhoSalvo } from '../impressao.js';
-import { avisos, conteudoVazio, copiarDia, dataBR, dataPorExtenso, dataValida, diaSemana, gerarDia, hojeISO, primeirosPassos, somarDias } from '../regras.js';
+import { avisos, conteudoVazio, copiarDia, copiarDiaExato, dataBR, dataPorExtenso, dataValida, diaSemana, gerarDia, hojeISO, primeirosPassos, somarDias } from '../regras.js';
 import { ctx, estado, podeEditar } from '../store.js';
 import { adiar, aviso, botao, botaoIcone, comoFunciona, confirmar, dialogo, h, icone, limpar, mostrarErro, notificar, selo, vazio } from '../ui.js';
 import { criarEditor } from './editor.js';
 
 const CHAVE_BACKUP = (data) => `escalas.backup.${data}`;
 const CHAVE_COPIA = 'escalas.copia';
+const CHAVE_MODO_COLAR = 'escalas.copia.modo';
 const DIAS_CURTOS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
 const diaCurto = (iso) => `${DIAS_CURTOS[diaSemana(iso)]} ${dataBR(iso)}`;
 function lerCopia() {
@@ -216,21 +217,37 @@ export async function tela(raiz, [param]) {
   async function colar() {
     const copia = lerCopia();
     if (!copia) return;
-    if (linha?.rascunho || linha?.publicada) {
-      const ok = await confirmar({
-        titulo: `Colar a escala de ${diaCurto(copia.data)}?`,
-        texto: linha.publicada
-          ? 'A escala deste dia vira um rascunho igual à copiada. A versão publicada continua valendo até você publicar de novo.'
-          : 'O rascunho deste dia será trocado pela escala copiada.',
-        confirmar: 'Colar',
+    const ajustada = copiarDia(copia.conteudo, data, ctx());
+    const fora = ajustada.fora;
+    const existe = !!(linha?.rascunho || linha?.publicada);
+    let modo = localStorage.getItem(CHAVE_MODO_COLAR) === 'ajustar' ? 'ajustar' : 'exata';
+    if (fora.length || existe) {
+      const opcao = (valor, titulo, dica) => h('label', { class: 'cartao-opcao' },
+        h('input', { type: 'radio', name: 'modo-colar', checked: valor === modo, onchange: () => { modo = valor; } }),
+        h('span', null, h('strong', null, titulo), h('small', null, dica)));
+      const ok = await dialogo({
+        titulo: `Colar a escala de ${diaCurto(copia.data)}`,
+        descricao: existe
+          ? (linha.publicada ? 'A escala deste dia vira um rascunho com a cópia. A versão publicada continua valendo até você publicar de novo.' : 'O rascunho deste dia será trocado pela cópia.')
+          : null,
+        corpo: h('div', { class: 'pilha' },
+          fora.length ? aviso('info', h('div', null,
+            h('strong', null, `${fora.length === 1 ? '1 pessoa da cópia folga' : `${fora.length} pessoas da cópia folgam`} neste dia pela regra: `),
+            fora.map((f) => f.nome).join(', '), '.')) : null,
+          h('div', { class: 'cartoes-opcao', style: { gridTemplateColumns: '1fr' }, role: 'radiogroup', 'aria-label': 'Como colar' },
+            opcao('exata', 'Cópia exata', fora.length ? 'Tudo igual, inclusive quem folgaria neste dia: essas pessoas trabalham como exceção.' : 'Tudo igual ao dia copiado.'),
+            opcao('ajustar', 'Ajustar às folgas deste dia', 'Quem folga neste dia pela regra sai do turno e vai para "Folgas".'))),
+        acoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Colar', tipo: 'primario', icone: 'colar', valor: true }],
       });
       if (!ok) return;
+      localStorage.setItem(CHAVE_MODO_COLAR, modo);
     }
     salvarDepois.cancelar();
     if (salvando) await salvando;
-    const { conteudo, fora } = copiarDia(copia.conteudo, data, ctx());
-    await criarRascunho(conteudo, `Escala de ${diaCurto(copia.data)} colada como rascunho. Confira e publique.`);
-    if (fora.length) {
+    const exata = modo === 'exata';
+    const conteudo = exata ? copiarDiaExato(copia.conteudo, data, ctx()) : ajustada.conteudo;
+    await criarRascunho(conteudo, `Escala de ${diaCurto(copia.data)} colada${exata ? ' (cópia exata)' : ''} como rascunho. Confira e publique.`);
+    if (!exata && fora.length) {
       corpo.prepend(aviso('alerta', h('div', null,
         h('strong', null, 'Não entraram porque não trabalham neste dia (estão em "Folgas"):'),
         h('ul', { class: 'lista-simples' }, fora.map((f) => h('li', null, h('strong', null, f.nome), ` — ${f.motivo?.texto || 'folga'}`))))));
@@ -339,7 +356,7 @@ export async function tela(raiz, [param]) {
         h('ol', null,
           h('li', null, h('strong', null, 'Gerar: '), 'o sistema copia o padrão da escala e tira quem está de folga, férias ou afastado.'),
           h('li', null, h('strong', null, 'Ajustar: '), 'toque em um nome para mover, marcar folga ou anotar algo. No computador, também dá para arrastar.'),
-          h('li', null, h('strong', null, 'Copiar e colar: '), 'em um dia pronto, toque em "Copiar"; depois abra outro dia e toque em "Colar". Quem folga no novo dia fica de fora sozinho.'),
+          h('li', null, h('strong', null, 'Copiar e colar: '), 'em um dia pronto, toque em "Copiar"; depois abra outro dia e toque em "Colar". Escolha cópia exata ou ajustar às folgas do novo dia.'),
           h('li', null, h('strong', null, 'Publicar: '), 'só a versão publicada vale e pode ser impressa. Antes disso é um rascunho, salvo sozinho.')),
         h('div', { class: 'exemplo' }, h('strong', null, 'Exemplo'), 'Ana tem folga às terças. Ao gerar uma terça, ela não entra no turno das 08:00: aparece em "Folgas", com o motivo.')),
       h('section', { class: 'cartao' }, vazio({

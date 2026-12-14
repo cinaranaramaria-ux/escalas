@@ -454,6 +454,22 @@ export function conteudoParaPadrao(conteudo) {
 }
 
 /**
+ * Cópia exata para outra data: tudo igual (pessoas, folgas, observações), mesmo quem
+ * estaria de folga no novo dia. Só a data, o feriado e o horário dos turnos seguem a nova data.
+ */
+export function copiarDiaExato(origem, data, ctx) {
+  const novo = structuredClone(origem);
+  const base = conteudoVazio(data, ctx);
+  novo.data = data;
+  novo.feriado = base.feriado;
+  for (const t of novo.turnos) {
+    const b = base.turnos.find((x) => x.id === t.id);
+    if (b) Object.assign(t, { nome: b.nome, entrada: b.entrada, saida: b.saida, intervalo: b.intervalo });
+  }
+  return novo;
+}
+
+/**
  * Copia a escala de um dia para outra data: mesmas pessoas nos mesmos lugares e na mesma ordem,
  * com os horários próprios, valores dos blocos, folgas marcadas à mão e observações.
  * Os turnos usam o horário da nova data (ex.: domingo) e quem não pode trabalhar nela

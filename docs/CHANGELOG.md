@@ -57,3 +57,7 @@
 ## 2026-12-14 — Imprimir quadros
 - Botão "Imprimir" na aba Quadros (também para a conta de leitura): folha A4 com o nome do quadro em verde e cada bloco com título e detalhe em amarelo e os nomes abaixo, como a impressão clássica. Escolhas de blocos por linha (1, 2 ou 3) e tamanho, lembradas no aparelho. Imprime o que está na tela, inclusive o que ainda não foi salvo.
 - Validação: 16 casos de interface passaram, incluindo o PDF A4 de uma folha com três blocos por linha.
+
+## 2026-12-14 — Colar como cópia exata
+- Ao colar uma escala, o sistema mostra quem da cópia folga no novo dia pela regra e deixa escolher: **Cópia exata** (tudo igual, essas pessoas trabalham como exceção; mesmas folgas e observações) ou **Ajustar às folgas deste dia** (comportamento anterior). A escolha fica lembrada no aparelho; a exata é o padrão. Nos dois casos, data, feriado e horário dos turnos seguem o novo dia.
+- Validação: 17 testes de regras e 16 casos de interface passaram (dados de demonstração).

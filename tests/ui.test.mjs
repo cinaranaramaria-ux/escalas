@@ -312,6 +312,8 @@ await caso('copiar a escala de um dia e colar em outro', async () => {
   await p.goto(`${BASE}/?demo#/dia/${destino}`);
   await p.getByText('Ainda não há escala para este dia').waitFor();
   await p.getByRole('button', { name: /^Colar ter\./ }).last().click();
+  const escolha = p.getByRole('dialog').getByText('Ajustar às folgas deste dia');
+  if (await escolha.isVisible().catch(() => false)) { await escolha.click(); await p.getByRole('dialog').getByRole('button', { name: 'Colar' }).click(); }
   await p.getByText(/Rascunho salvo às/).waitFor();
   const [origem, copia] = await p.evaluate(async (datas) => Promise.all(datas.map(async (d) => (await window.__escalasDemo.listar('escalas', { filtro: { data: d } }))[0].rascunho)), [terca, destino]);
   assert.equal(copia.data, destino);
@@ -320,6 +322,21 @@ await caso('copiar a escala de um dia e colar em outro', async () => {
   const folgaQuarta = new Set(copia.folgas.map((f) => f.id));
   const esperado = origem.turnos.map((t) => t.pessoas.map((x) => x.id).filter((id) => !folgaQuarta.has(id)));
   assert.deepEqual(copia.turnos.map((t) => t.pessoas.map((x) => x.id)), esperado, 'mesmas pessoas e ordem, sem quem folga');
+
+  // Cópia exata num dia em que alguém da cópia folga: mantém todos nos turnos.
+  const quarta = somarDias(terca, 1);
+  await p.goto(`${BASE}/?demo#/dia/${quarta}`);
+  await p.getByText('Ainda não há escala para este dia').waitFor();
+  await p.getByRole('button', { name: /^Colar ter\./ }).last().click();
+  const dlg = p.getByRole('dialog');
+  await dlg.getByText(/da cópia folga/).waitFor();
+  await dlg.getByText('Cópia exata', { exact: true }).click();
+  await dlg.getByRole('button', { name: 'Colar' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  const exata = await p.evaluate(async (d) => (await window.__escalasDemo.listar('escalas', { filtro: { data: d } }))[0].rascunho, quarta);
+  assert.deepEqual(exata.turnos.map((t) => t.pessoas.map((x) => x.id)), origem.turnos.map((t) => t.pessoas.map((x) => x.id)), 'cópia exata: todos nos mesmos lugares');
+  assert.deepEqual(exata.folgas.map((f) => f.id), origem.folgas.map((f) => f.id), 'cópia exata: mesmas folgas');
+  await p.getByText(/Escalados num dia em que estariam de folga/).waitFor();
 
   // Dia que já tem escala pede confirmação antes de trocar.
   await p.goto(`${BASE}/?demo#/dia/${terca}`);
