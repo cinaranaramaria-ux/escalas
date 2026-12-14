@@ -168,6 +168,28 @@ await caso('cadastrar pessoa com dias fixos mostra a regra em linguagem simples'
   await p.context().close();
 });
 
+await caso('mudança de regra programada aparece na ficha e é cancelada ao trocar a turma', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/equipe`);
+  const futuro = somarDias(hoje, ((7 - diaSemana(hoje)) % 7 || 7) + 7); // um domingo daqui a 1–2 semanas
+  await p.evaluate((f) => window.__escalasDemo.inserir('regras_folga', { colaborador_id: 'demo-joao', inicio: f, turma_id: 'demo-tb', dias_fixos: [], ciclo_base: f, ciclo_intervalo: null }), futuro);
+  await p.reload();
+  await p.getByRole('button', { name: /João Pires/ }).click();
+  const dlg = p.getByRole('dialog', { name: 'João Pires' });
+  await dlg.getByText('Há uma mudança de regra programada').waitFor();
+  const celula = dlg.locator(`.lt-dia[title^="${futuro.slice(8, 10)}/${futuro.slice(5, 7)}"]`);
+  assert.match(await celula.getAttribute('title'), /Turma B/, 'prévia mostra a regra programada');
+  const turma = dlg.getByLabel('Turma', { exact: true });
+  await turma.selectOption(await turma.locator('option', { hasText: 'Turma B' }).getAttribute('value'));
+  await dlg.getByRole('button', { name: 'Salvar alterações' }).click();
+  await p.getByRole('button', { name: 'Cancelar as programadas' }).click();
+  await p.getByText('Alterações salvas.').waitFor();
+  const regras = await p.evaluate(async () => (await window.__escalasDemo.listar('regras_folga')).filter((r) => r.colaborador_id === 'demo-joao').map((r) => r.inicio));
+  assert.equal(regras.includes(futuro), false, `programada cancelada: ${regras}`);
+  assert.equal(regras.length, 2, 'regra antiga + nova a partir de hoje');
+  await p.context().close();
+});
+
 await caso('usuário de leitura só consulta: sem Configurar e sem edição', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/calendario`);

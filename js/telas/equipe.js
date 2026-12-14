@@ -109,10 +109,36 @@ export async function tela(raiz, [id]) {
     const regraIgual = (a, b) => JSON.stringify(a && { t: a.turma_id || null, d: [...(a.dias_fixos || [])].sort(), b: a.ciclo_base || null, i: a.turma_id ? null : (a.ciclo_intervalo || null) })
       === JSON.stringify(b && { t: b.turma_id || null, d: [...(b.dias_fixos || [])].sort(), b: b.ciclo_base || null, i: b.turma_id ? null : (b.ciclo_intervalo || null) });
 
+    // Regras da pessoa como ficarão ao salvar (mantém o histórico e as mudanças programadas).
+    const inicioDaAlteracao = () => (regraAtual ? r.inicio : SEMPRE);
+    const futuras = () => regrasDaPessoa.filter((x) => x.inicio > (regraIgual(regraMontada(), regraAtual) ? hoje : inicioDaAlteracao()));
+    function regrasComAlteracao(regra, id) {
+      const minhas = c ? regrasDaPessoa : [];
+      if (c && regraIgual(regra, regraAtual)) return minhas;
+      const inicio = inicioDaAlteracao();
+      const nova = { ...(regra || { turma_id: null, dias_fixos: [], ciclo_base: null, ciclo_intervalo: null }), colaborador_id: id, inicio };
+      return [...minhas.filter((x) => x.inicio !== inicio), nova];
+    }
+    const avisoFuturas = h('div');
+    function desenharFuturas() {
+      const lista = c ? futuras() : [];
+      limpar(avisoFuturas, lista.length ? aviso('alerta', h('div', { class: 'pilha' },
+        h('strong', null, lista.length === 1 ? 'Há uma mudança de regra programada' : `Há ${lista.length} mudanças de regra programadas`),
+        h('span', null, lista.length === 1 ? 'A partir dessa data, a regra acima deixa de valer:' : 'A partir dessas datas, a regra acima deixa de valer:'),
+        h('ul', { class: 'lista-simples' }, lista.map((x) => h('li', null,
+          h('strong', null, `A partir de ${dataBRCompleta(x.inicio)}: `), resumoRegra(x, estado.turmas, x.inicio),
+          editavel ? h('div', null, botao('Cancelar esta mudança', { class: 'btn-pequeno', aoClicar: () => cancelarFutura(x) })) : null))))) : null);
+    }
+    async function cancelarFutura(x) {
+      if (!(await confirmar({ titulo: 'Cancelar mudança programada?', texto: `A regra de ${dataBRCompleta(x.inicio)} será apagada. A regra atual continua valendo depois dessa data.`, confirmar: 'Cancelar mudança', perigo: true }))) return;
+      try { await estado.api.excluir('regras_folga', x.id); await carregarTudo(); notificar('Mudança programada cancelada.'); fecharEReabrir(); } catch (e) { mostrarErro(e, 'Não foi possível cancelar'); }
+    }
+
     function desenharPrevia() {
+      desenharFuturas();
       const regra = regraMontada();
       const pessoa = { id: c?.id || '__nova', nome: nome.value, ativo: ativo.checked, contrato_ate: contrato.value || null };
-      const regras = [...estado.regras.filter((x) => x.colaborador_id !== pessoa.id), ...(regra ? [{ ...regra, colaborador_id: pessoa.id, inicio: SEMPRE }] : [])];
+      const regras = [...estado.regras.filter((x) => x.colaborador_id !== pessoa.id), ...regrasComAlteracao(regra, pessoa.id)];
       const inicioSemana = somarDias(hoje, -diaSemana(hoje));
       const dias = previsao(pessoa, inicioSemana, 28, { ...ctx(), regras, afastamentos: c ? estado.afastamentos : [] });
       limpar(previa,
@@ -173,7 +199,7 @@ export async function tela(raiz, [id]) {
         detalhes = aviso('info', 'O sistema não vai colocar esta pessoa de folga automaticamente. Ela continua recebendo férias e afastamentos.');
       }
       const inicioCampo = regraAtual && editavel
-        ? campo('A mudança vale a partir de', h('input', { type: 'date', value: r.inicio === SEMPRE ? hoje : r.inicio, onchange: (e) => { r.inicio = e.target.value || hoje; } }),
+        ? campo('A mudança vale a partir de', h('input', { type: 'date', value: r.inicio === SEMPRE ? hoje : r.inicio, onchange: (e) => { r.inicio = e.target.value || hoje; desenharPrevia(); } }),
           'Escalas já publicadas não mudam. A regra anterior continua valendo antes desta data.')
         : null;
       limpar(areaRegra,
@@ -226,7 +252,7 @@ export async function tela(raiz, [id]) {
           campo('Cor na impressão clássica', cor, 'Preto: sem destaque. Use para diferenciar líderes, aprendizes etc.'),
           campo('Contrato até', contrato, 'Opcional. Depois dessa data, a pessoa sai das escalas.'),
           h('label', { class: 'opcao', style: { alignSelf: 'end' } }, ativo, h('span', null, 'Ativo', h('small', null, 'Desmarque quando a pessoa sair da equipe. O histórico é mantido.'))))),
-      h('section', { class: 'pilha' }, h('h3', null, 'Regra de folga'), areaRegra, previa, historico),
+      h('section', { class: 'pilha' }, h('h3', null, 'Regra de folga'), areaRegra, avisoFuturas, previa, historico),
       h('section', { class: 'pilha' }, h('h3', null, 'Férias, licenças e folgas extras'),
         c ? areaAfast : aviso('info', 'Salve a pessoa primeiro para adicionar férias ou folgas extras.')));
 
@@ -250,6 +276,14 @@ export async function tela(raiz, [id]) {
         const salvo = c ? await estado.api.atualizar('colaboradores', c.id, dados) : await estado.api.inserir('colaboradores', dados);
         if (!regraIgual(regra, regraAtual)) {
           const inicio = regraAtual ? r.inicio : SEMPRE;
+          const depois = regrasDaPessoa.filter((x) => x.inicio > inicio);
+          if (depois.length && await confirmar({
+            titulo: 'Cancelar as mudanças programadas depois desta?',
+            texto: `Já existe regra programada a partir de ${depois.map((x) => dataBRCompleta(x.inicio)).join(', ')}. Se mantiver, a regra nova só vale até lá. Normalmente, ao trocar a turma, as programadas antigas devem ser canceladas.`,
+            confirmar: 'Cancelar as programadas', cancelar: 'Manter',
+          })) {
+            for (const x of depois) await estado.api.excluir('regras_folga', x.id);
+          }
           const linha = regra || { turma_id: null, dias_fixos: [], ciclo_base: null, ciclo_intervalo: null };
           const mesma = estado.regras.find((x) => x.colaborador_id === salvo.id && x.inicio === inicio);
           if (mesma) await estado.api.atualizar('regras_folga', mesma.id, linha);

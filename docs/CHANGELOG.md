@@ -42,3 +42,8 @@
 - Na Escala do dia (administrador), "Copiar" guarda a escala mostrada neste aparelho; em outro dia, "Colar {dia}" cria um rascunho igual: mesmas pessoas, lugares e ordem, horários próprios, valores dos blocos, folgas marcadas à mão e observações. Dia que já tem escala pede confirmação; a publicada continua valendo até publicar de novo.
 - Os turnos usam o horário da nova data (ex.: domingo). Quem folga, está de férias ou afastado no novo dia vai para "Folgas" e aparece num aviso com o motivo.
 - Validação: 17 testes de regras, 12 de migração e 14 casos de interface passaram (dados de demonstração).
+
+## 2026-12-14 — Mudanças de regra programadas visíveis na ficha
+- Problema: a migração cria, para quem tinha o domingo de referência no futuro, uma regra de turma que começa nesse domingo. Ao trocar a pessoa de turma "a partir de hoje", essa regra antiga programada continuava valendo a partir da data dela, e a ficha não mostrava isso (a prévia ignorava as regras da pessoa).
+- A ficha agora avisa as mudanças programadas (data e regra), com botão para cancelar cada uma. A prévia das 4 semanas usa as regras reais da pessoa como ficarão ao salvar. Ao trocar a regra, se houver mudança programada depois da data escolhida, o sistema pergunta se deve cancelá-la.
+- Validação: 17 testes de regras e 15 casos de interface passaram (dados de demonstração).

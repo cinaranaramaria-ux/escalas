@@ -198,10 +198,10 @@ export function dialogo({ titulo, descricao, corpo, acoes = [{ texto: 'Fechar', 
   });
 }
 
-export async function confirmar({ titulo, texto, confirmar = 'Confirmar', perigo = false }) {
+export async function confirmar({ titulo, texto, confirmar = 'Confirmar', cancelar = 'Cancelar', perigo = false }) {
   return (await dialogo({
     titulo, descricao: texto,
-    acoes: [{ texto: 'Cancelar', valor: false }, { texto: confirmar, tipo: perigo ? 'perigo' : 'primario', valor: true }],
+    acoes: [{ texto: cancelar, valor: false }, { texto: confirmar, tipo: perigo ? 'perigo' : 'primario', valor: true }],
   })) === true;
 }
 
