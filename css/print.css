@@ -61,6 +61,31 @@
 .q-nomes.q-duas { columns: 2; column-gap: 6mm; }
 .q-nomes.q-duas li { break-inside: avoid; }
 
+/* ───── Grade de folgas do mês (A4 deitado) ───── */
+@page grade { size: A4 landscape; margin: 6mm; }
+.modelo-grade { page: grade; --gi-fonte: 8.5px; --gi-pad: 1.5px; font-family: Calibri, Arial, sans-serif; font-weight: 700; text-transform: uppercase; color: #000; }
+.modelo-grade.imp-compacto { --gi-fonte: 7.5px; --gi-pad: 0.5px; }
+.modelo-grade.imp-amplo { --gi-fonte: 10px; --gi-pad: 3px; }
+.gi-tabela { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--gi-fonte); line-height: 1.15; }
+.gi-tabela th, .gi-tabela td { border: 1px solid #000; padding: var(--gi-pad) 2px; text-align: center; white-space: nowrap; }
+.gi-tabela thead { display: table-header-group; }
+.gi-tabela tr { break-inside: avoid; }
+.gi-titulo { background: #00b050; font-size: 1.4em; padding: 1.5mm !important; }
+.gi-tabela thead tr:not(:first-child) th { background: #ffc000; }
+.gi-nome, .gi-funcao { text-align: left !important; overflow: hidden; }
+.gc-nome { width: 50mm; }
+.gc-funcao { width: 30mm; }
+.gc-hora { width: 11mm; }
+.gc-intervalo { width: 19mm; }
+.gi-tabela td.gi-funcao { font-size: .9em; }
+.gi-tabela td { overflow: hidden; text-overflow: clip; }
+.gi-tabela .gi-domingo { background: #d9d9d9; }
+.gi-tabela thead tr:not(:first-child) th.gi-domingo { background: #bfbfbf; }
+.gi-tabela .gi-feriado { background: #b4c6e7; }
+.gi-tabela thead tr:not(:first-child) th.gi-feriado { background: #8eaadb; }
+.gi-grupo { background: #262626; color: #fff; }
+.gi-nota { margin: 1.5mm 0 0; font-size: var(--gi-fonte); }
+
 @media print {
   @page { size: A4; margin: 8mm; }
   body { background: #fff; }

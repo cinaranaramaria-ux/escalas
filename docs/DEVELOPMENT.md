@@ -12,7 +12,7 @@ Abrir `http://localhost:5180/?demo` (dados de exemplo) ou `http://localhost:5180
 ```powershell
 node --test tests/regras.test.mjs
 ```
-17 testes das regras puras: 5×2 com domingo a cada 21 dias e dia mantido, versões de turma, horário de domingo do turno, horário próprio da pessoa (campos e leitura da observação antiga), férias fora das folgas, dias fixos, ciclo, vigência, prioridade dos afastamentos, geração do dia, avisos, mover, reordenar, copiar dia para outra data (ajustada e exata), padrão e resumos.
+19 testes das regras puras: 5×2 com domingo a cada 21 dias e dia mantido, versões de turma, horário de domingo do turno, horário próprio da pessoa (campos e leitura da observação antiga), férias fora das folgas, dias fixos, ciclo, vigência, prioridade dos afastamentos, geração do dia, avisos, mover, reordenar, copiar dia para outra data (ajustada e exata), situação de cada pessoa no dia (escala salva antes da previsão) e horário da pessoa no padrão, padrão e resumos.
 
 ```powershell
 node --test tests/quadro.test.mjs
@@ -23,7 +23,7 @@ node --test tests/quadro.test.mjs
 $env:NODE_PATH='C:\Users\vhera\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
 node tests/ui.test.mjs
 ```
-Chrome headless (Playwright 1.62.1 do runtime local, canal `chrome`). Bloqueia qualquer requisição que não seja do servidor local e falha se houver erro no console. Cobre: primeiros passos, gerar/explicar folga/publicar, impressão nos modelos Clássico e Novo (estrutura, cores, contagens e PDF A4 de duas folhas), mover sem duplicar, conflito de edição, queda de rede com cópia no aparelho, cadastro com prévia da regra, horário próprio da pessoa (diálogo com entrada/intervalo/saída), turno com horário de domingo (cadastro e geração), ordem dos nomes no padrão (setas, salvar e recarregar), copiar e colar um dia em outro (ajustado às folgas e cópia exata), mudança de regra programada (aviso, prévia e cancelamento ao trocar a turma), quadro livre (criar pelas turmas, novo bloco, mover tocando no nome, salvar e recarregar no celular, imprimir com três blocos por linha em uma folha A4), papel de leitura e ausência de rolagem horizontal em 360/390/768/1280 px. Gera `tests/artifacts/` (ignorado pelo Git).
+Chrome headless (Playwright 1.62.1 do runtime local, canal `chrome`). Bloqueia qualquer requisição que não seja do servidor local e falha se houver erro no console. Cobre: primeiros passos, gerar/explicar folga/publicar, impressão nos modelos Clássico e Novo (estrutura, cores, contagens e PDF A4 de duas folhas), mover sem duplicar, conflito de edição, queda de rede com cópia no aparelho, cadastro com prévia da regra, horário próprio da pessoa (diálogo com entrada/intervalo/saída), turno com horário de domingo (cadastro e geração), ordem dos nomes no padrão (setas, salvar e recarregar), copiar e colar um dia em outro (ajustado às folgas e cópia exata), mudança de regra programada (aviso, prévia e cancelamento ao trocar a turma), quadro livre (criar pelas turmas, novo bloco, mover tocando no nome, salvar e recarregar no celular, imprimir com três blocos por linha em uma folha A4), aba Folgas (calendário por pessoa com motivo ao tocar, busca, grade do mês com X nas folgas, período parcial e PDF A4 deitado de uma folha), papel de leitura e ausência de rolagem horizontal em 360/390/768/1280 px. Gera `tests/artifacts/` (ignorado pelo Git).
 
 Em outra máquina: `npm install` (instala só o Playwright) e `npm test`. Essa instalação não foi executada aqui.
 

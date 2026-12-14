@@ -200,3 +200,51 @@ export function imprimirQuadro(titulo, conteudo, nomeDe, opcoes) {
   montarImpressaoQuadro(titulo, conteudo, nomeDe, opcoes);
   window.print();
 }
+
+// ───────────── Grade de folgas do mês (A4 deitado) ─────────────
+const CHAVE_GRADE = 'escalas.impressao.grade';
+export function opcoesGradeSalvas() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CHAVE_GRADE) || '{}');
+    return { tamanho: TAMANHOS[o.tamanho] ? o.tamanho : 'normal' };
+  } catch { return { tamanho: 'normal' }; }
+}
+export const salvarOpcoesGrade = (o) => localStorage.setItem(CHAVE_GRADE, JSON.stringify(o));
+const LETRAS_DIA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+/**
+ * Folha A4 deitada: uma linha por pessoa (nome, função, horários) e um X em cada dia de folga.
+ * @param linhas [{nome, funcao, horario: {entrada, intervalo, saida, local, grupo}|null, dias: ['X'|'F'|'—'|'']}]
+ * @param opcoes.feriados Map(data → nome)
+ */
+export function montarImpressaoGrade(titulo, dias, linhas, { tamanho = 'normal', feriados = new Map() } = {}) {
+  const area = document.getElementById('impressao');
+  const classe = (d) => [diaSemana(d) === 0 && 'gi-domingo', feriados.has(d) && 'gi-feriado'];
+  limpar(area, h('div', { class: 'gi-folha' },
+    h('table', { class: 'gi-tabela' },
+      h('colgroup', null, h('col', { class: 'gc-nome' }), h('col', { class: 'gc-funcao' }), h('col', { class: 'gc-hora' }),
+        h('col', { class: 'gc-intervalo' }), h('col', { class: 'gc-hora' }), dias.map(() => h('col'))),
+      h('thead', null,
+        h('tr', null, h('th', { class: 'gi-titulo', colspan: 5 + dias.length }, titulo)),
+        h('tr', null,
+          h('th', { rowspan: 2, class: 'gi-nome' }, 'Nome'), h('th', { rowspan: 2, class: 'gi-funcao' }, 'Função'),
+          h('th', { rowspan: 2, class: 'gi-hora' }, 'Entrada'), h('th', { rowspan: 2, class: 'gi-hora' }, 'Intervalo'), h('th', { rowspan: 2, class: 'gi-hora' }, 'Saída'),
+          dias.map((d) => h('th', { class: ['gi-dia', ...classe(d)] }, String(Number(d.slice(8)))))),
+        h('tr', null, dias.map((d) => h('th', { class: ['gi-dia', ...classe(d)] }, LETRAS_DIA[diaSemana(d)])))),
+      h('tbody', null, linhas.map((l) => h('tr', null,
+        h('td', { class: 'gi-nome' }, l.nome), h('td', { class: 'gi-funcao' }, l.funcao),
+        l.horario?.grupo
+          ? h('td', { colspan: 3, class: 'gi-grupo' }, l.horario.local)
+          : [h('td', { class: 'gi-hora' }, l.horario?.entrada || ''), h('td', { class: 'gi-hora' }, l.horario?.intervalo || ''), h('td', { class: 'gi-hora' }, l.horario?.saida || '')],
+        l.dias.map((x, i) => h('td', { class: ['gi-dia', ...classe(dias[i])] }, x)))))),
+    feriados.size && dias.some((d) => feriados.has(d))
+      ? h('p', { class: 'gi-nota' }, 'Feriados: ', dias.filter((d) => feriados.has(d)).map((d) => `${d.slice(8)}/${d.slice(5, 7)} ${feriados.get(d)}`).join(' · '), '. X = folga · F = férias, licença ou atestado.')
+      : h('p', { class: 'gi-nota' }, 'X = folga · F = férias, licença ou atestado.')));
+  area.className = `area-impressao imp-${tamanho} modelo-grade`;
+  return area;
+}
+
+export function imprimirGradeFolgas(titulo, dias, linhas, opcoes) {
+  montarImpressaoGrade(titulo, dias, linhas, opcoes);
+  window.print();
+}

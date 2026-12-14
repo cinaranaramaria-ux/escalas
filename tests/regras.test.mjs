@@ -264,3 +264,37 @@ test('horário próprio da pessoa: lê a observação antiga e grava em campos',
   assert.deepEqual(padrao.turnos.t14, [{ id: 'caio', nota: 'caixa 3', intervalo: '17:00/18:00' }], 'o padrão salvo passa a ter campos');
   assert.equal(R.resumoExcecao({ nota: 'caixa 3', entrada: '10:00' }), 'entra 10:00 · caixa 3');
 });
+
+test('folgas de cada pessoa: escala salva tem prioridade; sem escala, vale a previsão', () => {
+  const ctx = cenario();
+  const bia = ctx.colaboradores.find((c) => c.id === 'bia');
+  const previsto = R.diaDaPessoa(bia, '2026-11-03', null, ctx); // terça: folga fixa
+  assert.equal(previsto.tipo, 'folga');
+  assert.equal(previsto.previsto, true);
+  assert.match(previsto.motivo.texto, /terça/);
+  // Na escala salva, Bia foi escalada na terça: vale a escala.
+  const dia = R.mover(R.gerarDia('2026-11-03', ctx), { id: 'bia', nome: 'Bia' }, { tipo: 'turno', id: 't14' });
+  assert.deepEqual(R.diaDaPessoa(bia, '2026-11-03', dia, ctx), { tipo: 'trabalha', motivo: null, previsto: false, onde: 'Tarde' });
+  // Folga marcada à mão na quarta aparece com o motivo da escala.
+  const quarta = R.mover(R.gerarDia('2026-11-04', ctx), { id: 'bia', nome: 'Bia' }, { tipo: 'folga' });
+  const q = R.diaDaPessoa(bia, '2026-11-04', quarta, ctx);
+  assert.equal(q.tipo, 'folga');
+  assert.equal(q.previsto, false);
+  assert.match(q.motivo.texto, /manualmente/);
+  // Férias contam como ausência.
+  ctx.afastamentos.push({ colaborador_id: 'caio', tipo: 'ferias', inicio: '2026-11-10', fim: '2026-11-20' });
+  assert.equal(R.diaDaPessoa(ctx.colaboradores[2], '2026-11-12', null, ctx).tipo, 'ausente');
+});
+
+test('horário da pessoa no padrão: turno, exceção própria e bloco', () => {
+  const ctx = cenario();
+  ctx.turnos[1].intervalo = '18:00/19:00';
+  ctx.padrao.turnos.t14 = [{ id: 'caio', nota: '', entrada: '12:36' }];
+  assert.deepEqual(R.horarioNoPadrao('bia', ctx), { entrada: '08:00', intervalo: '', saida: '16:20', local: '08:00 – 16:20', ordem: 2 });
+  const caio = R.horarioNoPadrao('caio', ctx);
+  assert.equal(caio.entrada, '12:36');
+  assert.equal(caio.intervalo, '18:00/19:00');
+  assert.equal(caio.saida, '22:20');
+  assert.equal(R.horarioNoPadrao('eva', ctx).grupo, true);
+  assert.equal(R.horarioNoPadrao('ninguem', ctx), null);
+});

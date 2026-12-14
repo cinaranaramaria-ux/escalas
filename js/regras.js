@@ -508,3 +508,49 @@ export function primeirosPassos(estado) {
     { id: 'gerar', feito: !!estado.temEscalaPublicada, titulo: 'Gerar e publicar o mês', texto: 'O sistema aplica as folgas e monta cada dia.', rota: '#/calendario' },
   ];
 }
+
+// ───────────── Folgas de cada pessoa (calendário e grade do mês) ─────────────
+const AUSENCIAS = ['ferias', 'licenca', 'atestado'];
+
+/**
+ * Como a pessoa está no dia: usa a escala salva quando existe; senão, a regra (previsto).
+ * @returns {{tipo: 'trabalha'|'folga'|'ausente'|'fora', motivo: null|{tipo, texto}, previsto: boolean, onde: string}}
+ */
+export function diaDaPessoa(colaborador, data, conteudo, ctx) {
+  const classificar = (motivo) => (['inativo', 'contrato'].includes(motivo.tipo) ? 'fora' : AUSENCIAS.includes(motivo.tipo) ? 'ausente' : 'folga');
+  if (conteudo) {
+    const f = conteudo.folgas.find((x) => x.id === colaborador.id);
+    if (f) {
+      const motivo = f.motivo || { tipo: 'manual', texto: 'Folga marcada nesta escala' };
+      return { tipo: classificar(motivo), motivo, previsto: false, onde: 'Folgas' };
+    }
+    const t = conteudo.turnos.find((x) => x.pessoas.some((p) => p.id === colaborador.id));
+    const g = t ? null : conteudo.grupos.find((x) => x.linhas.some((l) => l.id === colaborador.id));
+    if (t || g) return { tipo: 'trabalha', motivo: null, previsto: false, onde: t ? t.nome : g.nome };
+  }
+  const s = situacao(colaborador, data, ctx);
+  if (s.disponivel) return { tipo: 'trabalha', motivo: null, previsto: true, onde: '' };
+  return { tipo: classificar(s.motivo), motivo: s.motivo, previsto: true, onde: '' };
+}
+
+/** Horário da pessoa no padrão da escala: {entrada, intervalo, saida, local, ordem} ou null. */
+export function horarioNoPadrao(colaboradorId, ctx) {
+  const padrao = ctx.padrao || {};
+  const turnos = turnosAtivos(ctx.turnos || []);
+  let ordem = 0;
+  for (const t of turnos) {
+    for (const item of padrao.turnos?.[t.id] || []) {
+      ordem++;
+      if (item.id !== colaboradorId) continue;
+      const e = excecaoDaPessoa(item);
+      return { entrada: e.entrada || t.entrada.slice(0, 5), intervalo: e.intervalo || t.intervalo || '', saida: e.saida || t.saida.slice(0, 5), local: rotuloTurno(t), ordem };
+    }
+  }
+  for (const g of gruposOrdenados(ctx.grupos || [])) {
+    for (const item of padrao.grupos?.[g.id] || []) {
+      ordem++;
+      if (item.id === colaboradorId) return { entrada: '', intervalo: '', saida: '', local: g.nome, grupo: true, ordem };
+    }
+  }
+  return null;
+}

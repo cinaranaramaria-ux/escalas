@@ -236,6 +236,56 @@ await caso('quadro livre: criar pelas turmas, mover pessoa tocando, novo bloco e
   await p.context().close();
 });
 
+await caso('folgas: calendário por pessoa com motivo, grade do mês, filtros e impressão A4 deitada', async () => {
+  const p = await novaPagina({ width: 390, height: 860 });
+  await p.goto(`${BASE}/?demo#/folgas`);
+  const cartao = p.locator('section.cartao-folgas', { hasText: 'Ana Souza' });
+  await cartao.waitFor();
+  assert.ok(await p.locator('section.cartao-folgas').count() >= 3, 'um calendário por pessoa');
+  // Tocar num dia de folga mostra o motivo.
+  await cartao.locator('button.lt-dia.folga').first().click();
+  const dlg = p.getByRole('dialog');
+  await dlg.getByText(/Folga/).first().waitFor();
+  assert.match(await dlg.innerText(), /previsão pela regra|escala salva/);
+  await dlg.getByRole('button', { name: 'Fechar' }).first().click();
+  // Busca filtra a lista.
+  await p.getByLabel('Buscar pessoa').fill('ana sou');
+  await p.waitForTimeout(100);
+  assert.equal(await p.locator('section.cartao-folgas').count(), 1);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'sem rolagem horizontal');
+
+  // Grade do mês: uma linha por pessoa, X nas folgas, clique abre o motivo.
+  await p.getByLabel('Buscar pessoa').fill('');
+  await p.getByRole('link', { name: 'Grade do mês' }).click();
+  const grade = p.locator('table.grade-folgas');
+  await grade.waitFor();
+  const linhas = await grade.locator('tbody tr').count();
+  assert.ok(linhas >= 3, `linhas: ${linhas}`);
+  const mes = hoje.slice(0, 7);
+  const diasNoMes = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate();
+  assert.equal(await grade.locator('thead tr').nth(1).locator('th').count(), diasNoMes, 'uma coluna por dia');
+  await grade.locator('tbody tr', { hasText: 'Ana Souza' }).locator('button.g-folga').first().click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Fechar' }).first().click();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'a grade rola dentro do quadro, não a página');
+
+  // Período parcial e impressão em uma folha A4 deitada.
+  await p.setViewportSize({ width: 1280, height: 860 });
+  await p.getByLabel('Do dia').selectOption('14');
+  assert.equal(await grade.locator('thead tr').nth(1).locator('th').count(), diasNoMes - 13);
+  await p.evaluate(() => { window.print = () => { window.__imprimiu = true; }; });
+  await p.getByRole('button', { name: 'Imprimir', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Imprimir' }).click();
+  assert.equal(await p.evaluate(() => window.__imprimiu), true);
+  const folha = await p.locator('#impressao').innerText();
+  assert.match(folha, /folgas de 14\//i);
+  assert.match(folha, /ana souza/i);
+  assert.equal(await p.locator('#impressao tbody tr').count(), linhas);
+  await p.emulateMedia({ media: 'print' });
+  const pdf = await p.pdf({ preferCSSPageSize: true, path: 'tests/artifacts/grade-folgas.pdf' });
+  assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'grade numa folha');
+  await p.context().close();
+});
+
 await caso('usuário de leitura só consulta: sem Configurar e sem edição', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/calendario`);
@@ -373,7 +423,7 @@ for (const largura of [360, 390, 768, 1280]) {
     await p.goto(`${BASE}/?demo`);
     await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
     await p.getByText(/Rascunho salvo às/).waitFor();
-    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/quadros', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/feriados', '#/ajuda']) {
+    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/folgas', '#/folgas/grade', '#/quadros', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/feriados', '#/ajuda']) {
       await p.evaluate((r) => { location.hash = r; }, rota);
       await p.waitForTimeout(250);
       const excesso = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

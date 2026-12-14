@@ -123,7 +123,7 @@ small { font-size: .85rem; }
 .nav-item .nav-dica { display: none; }
 .nav-item.nav-secundario { display: none; } /* Ajuda fica no menu da conta no celular */
 
-.principal { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 16px calc(var(--barra-inferior) + 32px + env(safe-area-inset-bottom)); }
+.principal { flex: 1; width: 100%; min-width: 0; max-width: 1180px; margin: 0 auto; padding: 16px 16px calc(var(--barra-inferior) + 32px + env(safe-area-inset-bottom)); }
 .faixa-demo {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px;
   padding: 8px 16px; font-size: .88rem; text-align: center;
@@ -531,3 +531,44 @@ button.item-lista:hover { background: var(--superficie-2); }
 .quadro-sem .quadro-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 label.item-lista.item-marcavel { cursor: pointer; }
 label.item-lista.item-marcavel input { width: 22px; height: 22px; flex: none; }
+
+/* ───────────── Folgas ───────────── */
+.filtros-folgas { display: grid; gap: 10px; align-items: end; }
+.filtros-folgas .campo { margin: 0; }
+@media (min-width: 700px) { .filtros-folgas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } .filtros-folgas .busca { grid-column: span 2; } }
+.periodo-dias { gap: 6px; align-items: center; flex-wrap: nowrap; }
+.periodo-dias select { width: auto; }
+.legenda .contagem { margin-left: auto; }
+.leg-folga { background: var(--folga); }
+.leg-ausente { background: var(--ferias); }
+.leg-previsto { background: var(--folga); opacity: .45; }
+.cartoes-folgas { display: grid; gap: 12px; }
+@media (min-width: 900px) { .cartoes-folgas { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); } }
+.cartao-folgas-topo { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.cartao-folgas-topo h2 { font-size: 1.05rem; margin: 0; }
+button.lt-dia { border: 0; font: inherit; font-size: .75rem; color: inherit; cursor: pointer; min-height: 44px; }
+button.lt-dia:hover, button.lt-dia:focus-visible { outline: 2px solid var(--primaria); outline-offset: 1px; }
+.lt-dia.previsto { opacity: .6; }
+.lt-dia.feriado:not(.folga):not(.ausente) { box-shadow: inset 0 -3px 0 var(--alerta); }
+
+.grade-folgas-rolagem { overflow: auto; max-height: 75vh; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); }
+.grade-folgas { border-collapse: separate; border-spacing: 0; font-size: .82rem; }
+.grade-folgas th, .grade-folgas td { border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); padding: 0; text-align: center; white-space: nowrap; }
+.grade-folgas thead th { position: sticky; top: 0; z-index: 2; background: var(--superficie-2); padding: 4px 6px; font-weight: 700; }
+.grade-folgas thead tr:nth-child(2) th { top: 27px; }
+.grade-folgas .g-nome { position: sticky; left: 0; z-index: 1; background: var(--superficie); text-align: left; padding: 4px 8px; font-weight: 600; min-width: 170px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.grade-folgas thead .g-nome { z-index: 3; background: var(--superficie-2); }
+.grade-folgas .g-info { padding: 4px 8px; text-align: left; color: var(--texto-2); max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.grade-folgas .g-hora { padding: 4px 6px; font-variant-numeric: tabular-nums; color: var(--texto-2); }
+.grade-folgas .g-grupo { font-weight: 600; font-size: .75rem; }
+.grade-folgas .g-dia { min-width: 30px; }
+.grade-folgas .g-domingo { background: color-mix(in srgb, var(--alerta-suave) 60%, var(--superficie)); }
+.grade-folgas thead .g-domingo { background: color-mix(in srgb, var(--alerta-suave) 80%, var(--superficie-2)); }
+.grade-folgas .g-feriado { background: color-mix(in srgb, var(--primaria-suave) 80%, var(--superficie)); }
+.grade-folgas thead .g-hoje { color: var(--primaria); text-decoration: underline; }
+.g-marca { width: 100%; min-width: 30px; height: 30px; border: 0; background: transparent; font: 800 .9rem var(--fonte); color: var(--texto); cursor: pointer; }
+.g-marca:hover, .g-marca:focus-visible { outline: 2px solid var(--primaria); outline-offset: -2px; }
+.g-marca.g-folga { background: var(--folga); color: #fff; }
+.g-marca.g-ausente { background: var(--ferias); color: #fff; }
+.g-marca.g-fora { color: var(--texto-3); }
+.g-marca.previsto { opacity: .55; }

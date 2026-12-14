@@ -61,3 +61,9 @@
 ## 2026-12-14 — Colar como cópia exata
 - Ao colar uma escala, o sistema mostra quem da cópia folga no novo dia pela regra e deixa escolher: **Cópia exata** (tudo igual, essas pessoas trabalham como exceção; mesmas folgas e observações) ou **Ajustar às folgas deste dia** (comportamento anterior). A escolha fica lembrada no aparelho; a exata é o padrão. Nos dois casos, data, feriado e horário dos turnos seguem o novo dia.
 - Validação: 17 testes de regras e 16 casos de interface passaram (dados de demonstração).
+
+## 2026-12-14 — Aba Folgas
+- Nova aba "Folgas" com duas visões do mês: **Por pessoa** (um calendário para cada pessoa, com a regra em texto e o total de folgas) e **Grade do mês** (uma linha por pessoa com função, entrada, intervalo e saída do padrão, e X nos dias de folga, como a folha de papel). Tocar em qualquer dia abre o motivo e o atalho para a escala do dia.
+- Vale a escala salva do dia (inclusive folgas trocadas à mão); dias sem escala mostram a previsão pela regra, em tom mais claro. Férias, licença e atestado aparecem como "F".
+- Busca, filtros por função e turma, ordem (padrão da escala, nome, função ou entrada) e período (do dia X até Y) na grade. Impressão da grade em A4 deitado, com domingos e feriados destacados e escolha de tamanho.
+- Validação: 19 testes de regras e 17 casos de interface passaram (dados de demonstração), incluindo o PDF de uma folha.
