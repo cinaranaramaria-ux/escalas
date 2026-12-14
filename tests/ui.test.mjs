@@ -218,6 +218,21 @@ await caso('quadro livre: criar pelas turmas, mover pessoa tocando, novo bloco e
   assert.equal(q.conteudo.blocos.filter((b) => b.pessoas.includes('demo-ana')).length, 1, 'Ana em um só bloco');
   const largura = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(largura <= 390, `sem rolagem horizontal: ${largura}`);
+
+  // Imprimir: monta a folha com título, blocos e nomes e cabe numa A4.
+  await p.evaluate(() => { window.print = () => { window.__imprimiu = true; }; });
+  await p.getByRole('button', { name: 'Imprimir', exact: true }).click();
+  await p.getByRole('dialog').getByText('Três por linha').click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Imprimir' }).click();
+  assert.equal(await p.evaluate(() => window.__imprimiu), true);
+  const folha = await p.locator('#impressao').innerText();
+  assert.match(folha, /folgas da semana e domingos/i);
+  assert.match(folha, /treinamento\s*ana souza/i);
+  assert.equal(await p.locator('#impressao .q-bloco').count(), q.conteudo.blocos.length);
+  assert.equal(await p.locator('#impressao .q-folha.q-colunas-3').count(), 1, 'três blocos por linha');
+  await p.emulateMedia({ media: 'print' });
+  const pdf = await p.pdf({ format: 'A4', path: 'tests/artifacts/quadro.pdf' });
+  assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'quadro numa folha');
   await p.context().close();
 });
 

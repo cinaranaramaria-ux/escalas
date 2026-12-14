@@ -1,6 +1,7 @@
 // Quadros: tabelas livres (ex.: folgas da semana e domingos por turma), montadas à mão.
 // Não mexem nas escalas nem nas regras de folga.
 import { definirGuarda } from '../app.js';
+import { COLUNAS_QUADRO, TAMANHOS, imprimirQuadro, opcoesQuadroSalvas, salvarOpcoesQuadro } from '../impressao.js';
 import { hojeISO } from '../regras.js';
 import { limparQuadro, moverNoQuadro, novoId, quadroDasTurmas, quadroVazio, semBloco } from '../quadro.js';
 import { ctx, estado, podeEditar } from '../store.js';
@@ -150,6 +151,26 @@ export async function tela(raiz, [idParam]) {
         abrir(quadros[0] || null);
       } catch (e) { mostrarErro(e, 'Não foi possível excluir'); }
     }
+  }
+
+  // ───── Impressão ─────
+  async function abrirImpressao() {
+    const op = opcoesQuadroSalvas();
+    const grupo = (nome, rotulo, itens, chave) => h('div', { class: 'cartoes-opcao', role: 'radiogroup', 'aria-label': rotulo },
+      Object.entries(itens).map(([k, t]) => h('label', { class: 'cartao-opcao' },
+        h('input', { type: 'radio', name: nome, value: k, checked: String(op[chave]) === k, onchange: () => { op[chave] = chave === 'colunas' ? Number(k) : k; } }),
+        h('span', null, h('strong', null, t.nome || t), t.dica ? h('small', null, t.dica) : null))));
+    const ok = await dialogo({
+      titulo: 'Imprimir quadro',
+      descricao: `Folha A4${pendente ? ', como está na tela (inclusive o que ainda não foi salvo)' : ''}. No celular, escolha "Salvar como PDF" para compartilhar.`,
+      corpo: h('div', { class: 'pilha' },
+        h('h3', null, 'Blocos por linha'), grupo('q-colunas', 'Blocos por linha', COLUNAS_QUADRO, 'colunas'),
+        h('h3', null, 'Tamanho'), grupo('q-tamanho', 'Tamanho da impressão', TAMANHOS, 'tamanho')),
+      acoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Imprimir', tipo: 'primario', icone: 'imprimir', valor: true }],
+    });
+    if (!ok) return;
+    salvarOpcoesQuadro(op);
+    imprimirQuadro(atual.nome, conteudo, nomeDe, op);
   }
 
   // ───── Blocos ─────
@@ -322,6 +343,7 @@ export async function tela(raiz, [idParam]) {
       h('div', { class: 'pagina-acoes' },
         seletor,
         admin && atual ? botaoIcone('menu', 'Opções do quadro', menuQuadro) : null,
+        atual ? botao('Imprimir', { icone: 'imprimir', class: 'btn-pequeno', aoClicar: abrirImpressao }) : null,
         admin ? botao('Novo quadro', { icone: 'mais', class: 'btn-pequeno', aoClicar: novoQuadro }) : null));
   }
 

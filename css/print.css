@@ -46,6 +46,21 @@
 .sheet-extra { flex: 1 1 calc(50% - 4px); min-width: 0; }
 .sheet-main .sheet-extra { flex: none; }
 
+/* ───── Quadro livre ───── */
+.modelo-quadro { font-family: Calibri, Arial, sans-serif; font-size: var(--imp-fonte); font-weight: 700; text-transform: uppercase; color: #000; }
+.q-titulo-folha { margin: 0 0 3mm; padding: 2mm; border: 1px solid #000; background: #00b050; text-align: center; font-size: 1.3em; }
+.q-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm; align-items: start; }
+.q-colunas-1 .q-grade { grid-template-columns: minmax(0, 1fr); }
+.q-colunas-3 .q-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.q-bloco { border: 1px solid #000; break-inside: avoid; }
+.q-cab { display: flex; flex-direction: column; padding: var(--imp-pad) 6px; background: #ffc000; border-bottom: 1px solid #000; }
+.q-titulo { font-size: 1.1em; }
+.q-detalhe { font-size: .85em; }
+.q-nomes { list-style: none; margin: 0; padding: var(--imp-pad) 6px; }
+.q-nomes li { padding: 1px 0; overflow-wrap: anywhere; }
+.q-nomes.q-duas { columns: 2; column-gap: 6mm; }
+.q-nomes.q-duas li { break-inside: avoid; }
+
 @media print {
   @page { size: A4; margin: 8mm; }
   body { background: #fff; }

@@ -162,3 +162,41 @@ export function imprimir(conteudo, tamanho, opcoes) {
   montarImpressao(conteudo, tamanho, opcoes);
   window.print();
 }
+
+// ───────────── Quadros livres ─────────────
+export const COLUNAS_QUADRO = { 1: 'Um bloco por linha', 2: 'Dois por linha', 3: 'Três por linha' };
+const CHAVE_QUADRO = 'escalas.impressao.quadro';
+export function opcoesQuadroSalvas() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CHAVE_QUADRO) || '{}');
+    return { tamanho: TAMANHOS[o.tamanho] ? o.tamanho : 'normal', colunas: COLUNAS_QUADRO[o.colunas] ? Number(o.colunas) : 2 };
+  } catch { return { tamanho: 'normal', colunas: 2 }; }
+}
+export const salvarOpcoesQuadro = (o) => localStorage.setItem(CHAVE_QUADRO, JSON.stringify(o));
+
+/**
+ * Folha A4 de um quadro: título e blocos lado a lado, cada um com título, detalhe e nomes.
+ * @param nomeDe Map(idPessoa → nome)
+ */
+export function montarImpressaoQuadro(titulo, conteudo, nomeDe, { tamanho = 'normal', colunas = 2 } = {}) {
+  const area = document.getElementById('impressao');
+  const blocos = conteudo.blocos.map((b) => {
+    const nomes = b.pessoas.map((id) => nomeDe.get(id)).filter(Boolean);
+    return h('section', { class: 'q-bloco' },
+      h('header', { class: 'q-cab' },
+        h('span', { class: 'q-titulo' }, b.titulo || '—'),
+        b.detalhe ? h('span', { class: 'q-detalhe' }, b.detalhe) : null),
+      h('ul', { class: ['q-nomes', colunas < 3 && nomes.length > 4 && 'q-duas'] },
+        nomes.length ? nomes.map((n) => h('li', null, n)) : h('li', { class: 'q-vazio' }, '—')));
+  });
+  limpar(area, h('div', { class: ['q-folha', `q-colunas-${colunas}`] },
+    h('h1', { class: 'q-titulo-folha' }, titulo),
+    h('div', { class: 'q-grade' }, blocos)));
+  area.className = `area-impressao imp-${tamanho} modelo-quadro`;
+  return area;
+}
+
+export function imprimirQuadro(titulo, conteudo, nomeDe, opcoes) {
+  montarImpressaoQuadro(titulo, conteudo, nomeDe, opcoes);
+  window.print();
+}

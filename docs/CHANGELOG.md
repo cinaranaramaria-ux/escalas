@@ -53,3 +53,7 @@
 - "Começar pelas turmas" monta um bloco por turma e domingo de folga, já com as pessoas, pela regra vigente.
 - Migração `006_quadros.sql` (tabela `quadros` com RLS: leitura para quem lê, edição só administrador). No celular, "Ajuda" sai da barra inferior (continua no menu da conta) para caber "Quadros".
 - Validação: 17 testes de regras, 3 de quadros, 12 de migração e 16 casos de interface passaram (dados de demonstração). Migração 006 não executada em banco real.
+
+## 2026-12-14 — Imprimir quadros
+- Botão "Imprimir" na aba Quadros (também para a conta de leitura): folha A4 com o nome do quadro em verde e cada bloco com título e detalhe em amarelo e os nomes abaixo, como a impressão clássica. Escolhas de blocos por linha (1, 2 ou 3) e tamanho, lembradas no aparelho. Imprime o que está na tela, inclusive o que ainda não foi salvo.
+- Validação: 16 casos de interface passaram, incluindo o PDF A4 de uma folha com três blocos por linha.
