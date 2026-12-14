@@ -1,12 +1,21 @@
 // Escala do dia: ver, gerar, ajustar, publicar e imprimir.
 import { definirGuarda } from '../app.js';
 import { MODELOS, TAMANHOS, imprimir, modeloSalvo, salvarModelo, salvarTamanho, tamanhoSalvo } from '../impressao.js';
-import { avisos, conteudoVazio, dataPorExtenso, dataValida, gerarDia, hojeISO, primeirosPassos, somarDias } from '../regras.js';
+import { avisos, conteudoVazio, copiarDia, dataBR, dataPorExtenso, dataValida, diaSemana, gerarDia, hojeISO, primeirosPassos, somarDias } from '../regras.js';
 import { ctx, estado, podeEditar } from '../store.js';
 import { adiar, aviso, botao, botaoIcone, comoFunciona, confirmar, dialogo, h, icone, limpar, mostrarErro, notificar, selo, vazio } from '../ui.js';
 import { criarEditor } from './editor.js';
 
 const CHAVE_BACKUP = (data) => `escalas.backup.${data}`;
+const CHAVE_COPIA = 'escalas.copia';
+const DIAS_CURTOS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
+const diaCurto = (iso) => `${DIAS_CURTOS[diaSemana(iso)]} ${dataBR(iso)}`;
+function lerCopia() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CHAVE_COPIA) || 'null');
+    return c && dataValida(c.data) && Array.isArray(c.conteudo?.turnos) ? c : null;
+  } catch { return null; }
+}
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -29,12 +38,14 @@ export async function tela(raiz, [param]) {
   const irPara = (d) => { location.hash = `#/dia/${d}`; };
   const seletorData = h('input', { type: 'date', value: data, 'aria-label': 'Escolher data', onchange: (e) => dataValida(e.target.value) && irPara(e.target.value) });
   const situacao = h('div', { class: 'situacao-dia' });
+  const acoesCopia = h('div', { class: 'linha acoes-copia' });
   limpar(topo,
     h('div', { class: 'seletor-data' },
       botaoIcone('esquerda', 'Dia anterior', () => irPara(somarDias(data, -1))),
       h('div', { class: 'data-texto' }, h('h1', null, dataPorExtenso(data)), situacao),
       botaoIcone('direita', 'Próximo dia', () => irPara(somarDias(data, 1)))),
     h('div', { class: 'pagina-acoes' },
+      acoesCopia,
       data !== hojeISO() ? botao('Hoje', { tipo: 'secundario', class: 'btn-pequeno', aoClicar: () => irPara(hojeISO()) }) : null,
       seletorData));
 
@@ -191,6 +202,49 @@ export async function tela(raiz, [param]) {
     imprimir(linha.publicada, tamanho, { modelo, cores });
   }
 
+  // ───── Copiar e colar entre dias ─────
+  const conteudoMostrado = () => (editor ? editor.conteudo() : null);
+
+  function copiar() {
+    const conteudo = conteudoMostrado();
+    if (!conteudo) return;
+    localStorage.setItem(CHAVE_COPIA, JSON.stringify({ data, conteudo, copiado_em: new Date().toISOString() }));
+    notificar(`Escala de ${diaCurto(data)} copiada. Abra outro dia e toque em "Colar".`);
+    desenharCopia();
+  }
+
+  async function colar() {
+    const copia = lerCopia();
+    if (!copia) return;
+    if (linha?.rascunho || linha?.publicada) {
+      const ok = await confirmar({
+        titulo: `Colar a escala de ${diaCurto(copia.data)}?`,
+        texto: linha.publicada
+          ? 'A escala deste dia vira um rascunho igual à copiada. A versão publicada continua valendo até você publicar de novo.'
+          : 'O rascunho deste dia será trocado pela escala copiada.',
+        confirmar: 'Colar',
+      });
+      if (!ok) return;
+    }
+    salvarDepois.cancelar();
+    if (salvando) await salvando;
+    const { conteudo, fora } = copiarDia(copia.conteudo, data, ctx());
+    await criarRascunho(conteudo, `Escala de ${diaCurto(copia.data)} colada como rascunho. Confira e publique.`);
+    if (fora.length) {
+      corpo.prepend(aviso('alerta', h('div', null,
+        h('strong', null, 'Não entraram porque não trabalham neste dia (estão em "Folgas"):'),
+        h('ul', { class: 'lista-simples' }, fora.map((f) => h('li', null, h('strong', null, f.nome), ` — ${f.motivo?.texto || 'folga'}`))))));
+    }
+  }
+
+  function desenharCopia() {
+    const copia = lerCopia();
+    const pode = admin && !!editor;
+    limpar(acoesCopia,
+      pode ? botao('Copiar', { tipo: 'secundario', icone: 'copiar', class: 'btn-pequeno', title: 'Copiar a escala deste dia para colar em outro', aoClicar: copiar }) : null,
+      admin && copia && copia.data !== data ? botao(`Colar ${diaCurto(copia.data)}`, { tipo: 'secundario', icone: 'colar', class: 'btn-pequeno', title: 'Colar aqui a escala copiada', aoClicar: colar }) : null);
+  }
+
   // ───── Desenho ─────
   function abrirEditor(conteudo) {
     editor = criarEditor({
@@ -206,6 +260,7 @@ export async function tela(raiz, [param]) {
     desenharAvisos(conteudo);
     desenharBarraEdicao();
     desenharSituacao();
+    desenharCopia();
   }
 
   function desenharAvisos(conteudo) {
@@ -237,6 +292,7 @@ export async function tela(raiz, [param]) {
       admin ? botao('Editar', { icone: 'editar', aoClicar: () => criarRascunho(linha.publicada, 'Rascunho criado. A versão publicada continua valendo até você publicar de novo.') }) : null,
       botao('Imprimir', { tipo: 'primario', icone: 'imprimir', aoClicar: abrirImpressao }));
     limpar(corpo, editor.elemento, barra);
+    desenharCopia();
   }
 
   function cartaoPassos() {
@@ -269,6 +325,9 @@ export async function tela(raiz, [param]) {
 
   function desenharVazio() {
     barra.hidden = true;
+    editor = null;
+    desenharCopia();
+    const copia = lerCopia();
     if (!admin) {
       limpar(corpo, vazio({ icone: 'relogio', titulo: 'Escala ainda não publicada', texto: 'Quando o responsável publicar a escala deste dia, ela aparece aqui.' }));
       return;
@@ -280,6 +339,7 @@ export async function tela(raiz, [param]) {
         h('ol', null,
           h('li', null, h('strong', null, 'Gerar: '), 'o sistema copia o padrão da escala e tira quem está de folga, férias ou afastado.'),
           h('li', null, h('strong', null, 'Ajustar: '), 'toque em um nome para mover, marcar folga ou anotar algo. No computador, também dá para arrastar.'),
+          h('li', null, h('strong', null, 'Copiar e colar: '), 'em um dia pronto, toque em "Copiar"; depois abra outro dia e toque em "Colar". Quem folga no novo dia fica de fora sozinho.'),
           h('li', null, h('strong', null, 'Publicar: '), 'só a versão publicada vale e pode ser impressa. Antes disso é um rascunho, salvo sozinho.')),
         h('div', { class: 'exemplo' }, h('strong', null, 'Exemplo'), 'Ana tem folga às terças. Ao gerar uma terça, ela não entra no turno das 08:00: aparece em "Folgas", com o motivo.')),
       h('section', { class: 'cartao' }, vazio({
@@ -289,6 +349,7 @@ export async function tela(raiz, [param]) {
           : 'Dica: monte primeiro o padrão da escala (Configurar → Padrão) para gerar os dias automaticamente.',
         acao: h('div', { class: 'linha', style: { justifyContent: 'center' } },
           botao('Gerar a partir do padrão', { tipo: 'primario', icone: 'gerar', aoClicar: () => criarRascunho(gerarDia(data, ctx()), 'Escala gerada como rascunho. Confira e publique.') }),
+          copia ? botao(`Colar ${diaCurto(copia.data)}`, { icone: 'colar', aoClicar: colar }) : null,
           botao('Começar em branco', { aoClicar: () => criarRascunho(conteudoVazio(data, ctx()), 'Rascunho em branco criado.') })),
       })));
   }

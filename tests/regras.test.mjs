@@ -151,6 +151,46 @@ test('reordenar muda a posição só dentro do turno ou bloco e vale para o padr
   assert.deepEqual(padrao.turnos[tId].map((p) => p.id), [ids[2], ids[0], ids[1]]);
 });
 
+test('copiar dia: mesma escala na nova data, sem quem folga nela', () => {
+  const ctx = cenario();
+  ctx.turnos[1].domingo_entrada = '13:00';
+  ctx.turnos[1].domingo_saida = '21:20';
+  let origem = R.gerarDia('2026-11-04', ctx); // quarta: Ana, Bia no 08:00; Eva nos Fiscais
+  origem = R.mover(origem, { id: 'caio', nome: 'Caio' }, { tipo: 'turno', id: 't14' });
+  origem = R.reordenar(origem, 't8', 'bia', 0);
+  origem.turnos[0].pessoas.find((p) => p.id === 'bia').saida = '12:00';
+  origem.observacoes = 'Inventário às 7h';
+  const livre = (id, data) => R.situacao(ctx.colaboradores.find((c) => c.id === id), data, ctx).disponivel;
+
+  // Para outra quarta: tudo igual, inclusive ordem, horário próprio, valores e observação.
+  const quarta = R.copiarDia(origem, '2026-11-11', ctx);
+  const nomes = (c) => c.turnos.map((t) => t.pessoas.map((p) => p.id));
+  const esperado = nomes(origem).map((l) => l.filter((id) => livre(id, '2026-11-11')));
+  assert.deepEqual(nomes(quarta.conteudo), esperado);
+  assert.equal(quarta.conteudo.data, '2026-11-11');
+  if (livre('bia', '2026-11-11')) assert.equal(quarta.conteudo.turnos[0].pessoas[0].saida, '12:00');
+  assert.equal(quarta.conteudo.grupos[0].linhas[0].valores['Horário'], '07:00');
+  assert.equal(quarta.conteudo.observacoes, 'Inventário às 7h');
+
+  // Para uma terça: Bia e Caio folgam (dias fixos) e saem, com o motivo.
+  const terca = R.copiarDia(origem, '2026-11-10', ctx);
+  const deFolga = ['ana', 'bia', 'caio', 'eva'].filter((id) => !livre(id, '2026-11-10'));
+  assert.ok(deFolga.includes('bia') && deFolga.includes('caio'));
+  assert.deepEqual(terca.fora.map((f) => f.id).sort(), deFolga);
+  assert.ok(terca.fora.every((f) => f.motivo?.texto));
+  assert.equal(R.locais(terca.conteudo).get('bia')[0].tipo, 'folga');
+  assert.equal(R.avisos(terca.conteudo, ctx).filter((a) => a.bloqueia).length, 0);
+
+  // Para um domingo: turno usa o horário de domingo.
+  const domingo = R.copiarDia(origem, '2026-11-08', ctx);
+  assert.equal(domingo.conteudo.turnos[1].entrada, '13:00');
+
+  // Folga marcada à mão é copiada se a pessoa estiver livre.
+  const comFolga = R.mover(origem, { id: 'eva', nome: 'Eva' }, { tipo: 'folga' });
+  const copia = R.copiarDia(comFolga, '2026-11-11', ctx).conteudo;
+  assert.equal(copia.folgas.find((f) => f.id === 'eva')?.motivo.tipo, 'manual');
+});
+
 test('aviso de pessoas disponíveis fora da escala', () => {
   const ctx = cenario();
   const dia = R.gerarDia('2026-11-04', ctx); // quarta: Bia, Caio e Eva disponíveis

@@ -37,3 +37,8 @@
 ## 2026-12-13 — Ordem dos nomes no padrão e no dia
 - Setas de subir e descer ao lado de cada nome nos turnos e blocos, no Padrão da escala e na Escala do dia. No computador, também dá para arrastar um nome para cima de outro. A ordem é a da impressão e das escalas geradas a partir do padrão.
 - Validação: 16 testes de regras e 13 casos de interface passaram (dados de demonstração).
+
+## 2026-12-13 — Copiar e colar a escala de um dia
+- Na Escala do dia (administrador), "Copiar" guarda a escala mostrada neste aparelho; em outro dia, "Colar {dia}" cria um rascunho igual: mesmas pessoas, lugares e ordem, horários próprios, valores dos blocos, folgas marcadas à mão e observações. Dia que já tem escala pede confirmação; a publicada continua valendo até publicar de novo.
+- Os turnos usam o horário da nova data (ex.: domingo). Quem folga, está de férias ou afastado no novo dia vai para "Folgas" e aparece num aviso com o motivo.
+- Validação: 17 testes de regras, 12 de migração e 14 casos de interface passaram (dados de demonstração).

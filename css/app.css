@@ -268,6 +268,7 @@ button.item-lista:hover { background: var(--superficie-2); }
 .aviso-ok { background: var(--ok-suave); color: var(--ok); }
 .aviso-alerta { background: var(--alerta-suave); color: var(--alerta); }
 .aviso-erro { background: var(--perigo-suave); color: var(--perigo); }
+.lista-simples { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 
 .vazio { text-align: center; padding: 32px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .vazio-icone { width: 56px; height: 56px; border-radius: 999px; display: grid; place-items: center; background: var(--primaria-suave); color: var(--primaria); margin-bottom: 4px; }

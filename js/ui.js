@@ -60,6 +60,8 @@ const ICONES = {
   porque: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
   voltar: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
   menu: 'M3 12h18M3 6h18M3 18h18',
+  copiar: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  colar: 'M9 4h6v3H9zM16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2',
 };
 
 export function icone(nome, rotulo) {

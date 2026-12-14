@@ -453,6 +453,31 @@ export function conteudoParaPadrao(conteudo) {
   };
 }
 
+/**
+ * Copia a escala de um dia para outra data: mesmas pessoas nos mesmos lugares e na mesma ordem,
+ * com os horários próprios, valores dos blocos, folgas marcadas à mão e observações.
+ * Os turnos usam o horário da nova data (ex.: domingo) e quem não pode trabalhar nela
+ * (folga, férias, afastamento) vai para "Folgas" e é devolvido em `fora`.
+ */
+export function copiarDia(origem, data, ctx) {
+  const conteudo = gerarDia(data, { ...ctx, padrao: conteudoParaPadrao(origem) });
+  const ficou = locais(conteudo);
+  const fora = [];
+  for (const id of new Set([...origem.turnos.flatMap((t) => t.pessoas), ...origem.grupos.flatMap((g) => g.linhas)].map((p) => p.id))) {
+    const f = conteudo.folgas.find((x) => x.id === id);
+    if (f) fora.push({ id, nome: f.nome, motivo: f.motivo });
+  }
+  // Folgas marcadas à mão no dia copiado continuam, se a pessoa estiver livre na nova data.
+  for (const f of origem.folgas || []) {
+    if (f.motivo?.tipo !== 'manual' || ficou.has(f.id)) continue;
+    const c = (ctx.colaboradores || []).find((x) => x.id === f.id);
+    if (c && naEquipe(c, data)) conteudo.folgas.push({ id: f.id, nome: c.nome, motivo: f.motivo });
+  }
+  conteudo.folgas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  conteudo.observacoes = [...new Set([origem.observacoes, conteudo.observacoes].flatMap((o) => String(o || '').split('\n')).filter(Boolean))].join('\n');
+  return { conteudo, fora };
+}
+
 // ───────────── Primeiros passos ─────────────
 export function primeirosPassos(estado) {
   const padrao = estado.padrao || {};

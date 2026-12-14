@@ -227,6 +227,39 @@ await caso('padrão: setas mudam a ordem dos nomes e a ordem é salva', async ()
   await p.context().close();
 });
 
+await caso('copiar a escala de um dia e colar em outro', async () => {
+  const p = await novaPagina();
+  await p.goto(`${BASE}/?demo#/dia/${terca}`);
+  await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  await p.getByRole('button', { name: /^Bruno Lima, .*Abrir ações/ }).click();
+  await p.getByRole('button', { name: /Horário e observação/ }).click();
+  await p.getByRole('dialog').getByLabel('Entrada').fill('09:30');
+  await p.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  await p.getByRole('button', { name: 'Copiar', exact: true }).click();
+  await p.getByText(/copiada\. Abra outro dia/).waitFor();
+
+  const destino = somarDias(terca, 7); // outra terça
+  await p.goto(`${BASE}/?demo#/dia/${destino}`);
+  await p.getByText('Ainda não há escala para este dia').waitFor();
+  await p.getByRole('button', { name: /^Colar ter\./ }).last().click();
+  await p.getByText(/Rascunho salvo às/).waitFor();
+  const [origem, copia] = await p.evaluate(async (datas) => Promise.all(datas.map(async (d) => (await window.__escalasDemo.listar('escalas', { filtro: { data: d } }))[0].rascunho)), [terca, destino]);
+  assert.equal(copia.data, destino);
+  const bruno = copia.turnos.flatMap((t) => t.pessoas).find((x) => x.nome === 'Bruno Lima');
+  if (!copia.folgas.some((f) => f.nome === 'Bruno Lima')) assert.equal(bruno?.entrada, '09:30', 'horário próprio copiado');
+  const folgaQuarta = new Set(copia.folgas.map((f) => f.id));
+  const esperado = origem.turnos.map((t) => t.pessoas.map((x) => x.id).filter((id) => !folgaQuarta.has(id)));
+  assert.deepEqual(copia.turnos.map((t) => t.pessoas.map((x) => x.id)), esperado, 'mesmas pessoas e ordem, sem quem folga');
+
+  // Dia que já tem escala pede confirmação antes de trocar.
+  await p.goto(`${BASE}/?demo#/dia/${terca}`);
+  await p.getByText(/Rascunho/).first().waitFor();
+  assert.equal(await p.getByRole('button', { name: /^Colar ter\./ }).count(), 0, 'não oferece colar no próprio dia');
+  await p.context().close();
+});
+
 await caso('turno com horário diferente no domingo: cadastro e escala de domingo', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/configurar/turnos`);
