@@ -254,6 +254,50 @@ await caso('folgas: calendário por pessoa com motivo, grade do mês, filtros e 
   assert.equal(await p.locator('section.cartao-folgas').count(), 1);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'sem rolagem horizontal');
 
+  // Dar folga num dia em que trabalha: publica a escala do dia com a folga.
+  const diaTrabalho = cartao.locator('button.lt-dia:not(.folga):not(.ausente):not(.inativo)').last();
+  const rotulo = await diaTrabalho.getAttribute('aria-label');
+  await diaTrabalho.click();
+  assert.ok(await p.getByRole('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1), 'botões cabem no diálogo');
+  await p.getByRole('dialog').getByRole('button', { name: 'Dar folga neste dia' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Publicar' }).click();
+  await p.getByText(/publicada\./).first().waitFor();
+  const marcado = cartao.locator(`button.lt-dia[aria-label^="${rotulo.split(':')[0]}"]`);
+  assert.match(await marcado.getAttribute('class'), /folga/);
+  assert.doesNotMatch(await marcado.getAttribute('class'), /previsto/);
+  // E escalar de novo no mesmo dia.
+  await marcado.click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Escalar neste dia' }).click();
+  await p.getByRole('dialog').locator('.acao-item').first().click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Publicar' }).click();
+  await p.waitForFunction((r) => !document.querySelector(`button.lt-dia[aria-label^="${r}"]`)?.classList.contains('folga'), rotulo.split(':')[0]);
+
+  // Imprimir a lista filtrada de calendários.
+  await p.evaluate(() => { window.print = () => { window.__imprimiu = true; }; });
+  await p.getByRole('button', { name: 'Imprimir', exact: true }).click();
+  await p.getByRole('dialog').getByText('1 pessoa (com os filtros da tela)').waitFor();
+  await p.getByRole('dialog').getByRole('button', { name: 'Imprimir' }).click();
+  assert.equal(await p.evaluate(() => window.__imprimiu), true);
+  assert.equal(await p.locator('#impressao .ci-pessoa').count(), 1);
+  assert.match(await p.locator('#impressao').innerText(), /ana souza/i);
+  // Ver ficha leva à ficha da pessoa.
+  await cartao.locator('button.lt-dia').first().click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Ver ficha' }).click();
+  await p.getByRole('dialog').getByText('Regra de folga').waitFor();
+  await p.getByRole('dialog').getByRole('button', { name: 'Fechar' }).first().click();
+  await p.goto(`${BASE}/?demo#/folgas`);
+  await cartao.waitFor();
+  // Sem filtro, imprime todos em A4.
+  await p.getByLabel('Buscar pessoa').fill('');
+  const todos = await p.locator('section.cartao-folgas').count();
+  await p.evaluate(() => { window.print = () => {}; });
+  await p.getByRole('button', { name: 'Imprimir', exact: true }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Imprimir' }).click();
+  assert.equal(await p.locator('#impressao .ci-pessoa').count(), todos);
+  await p.emulateMedia({ media: 'print' });
+  await p.pdf({ format: 'A4', path: 'tests/artifacts/calendarios-folgas.pdf' });
+  await p.emulateMedia({ media: 'screen' });
+
   // Grade do mês: uma linha por pessoa, X nas folgas, clique abre o motivo.
   await p.getByLabel('Buscar pessoa').fill('');
   await p.getByRole('link', { name: 'Grade do mês' }).click();

@@ -1,11 +1,14 @@
 // Folgas: calendário de folgas de cada pessoa e a grade do mês (estilo da folha de papel).
 import {
-  NOMES_DIAS, dataBR, dataPorExtenso, diaDaPessoa, diaSemana, diasDoMes, hojeISO, horarioNoPadrao, mesPorExtenso,
-  regraVigente, resumoRegra, somarMeses,
+  NOMES_DIAS, avisos, dataBR, dataPorExtenso, diaDaPessoa, diaSemana, diasDoMes, gerarDia, hojeISO, horarioNoPadrao, mesPorExtenso,
+  mover, regraVigente, resumoRegra, situacao, somarMeses,
 } from '../regras.js';
 import { ctx, escalasEntre, estado, podeEditar } from '../store.js';
-import { TAMANHOS, imprimirGradeFolgas, opcoesGradeSalvas, salvarOpcoesGrade } from '../impressao.js';
-import { aviso, botao, botaoIcone, campo, comoFunciona, dialogo, h, icone, limpar, mostrarErro } from '../ui.js';
+import {
+  COLUNAS_CALENDARIOS, TAMANHOS, imprimirCalendariosFolgas, imprimirGradeFolgas, opcoesCalendariosSalvas, opcoesGradeSalvas,
+  salvarOpcoesCalendarios, salvarOpcoesGrade,
+} from '../impressao.js';
+import { aviso, botao, botaoIcone, campo, comoFunciona, confirmar, dialogo, escolherAcao, h, icone, limpar, mostrarErro, notificar } from '../ui.js';
 
 const VISOES = [
   { id: 'pessoas', texto: 'Por pessoa' },
@@ -66,7 +69,7 @@ export async function tela(raiz, [visaoParam, mesParam]) {
         h('div', null, h('h1', null, `Folgas — ${mesPorExtenso(mes)}`), h('p', { class: 'subtitulo' }, 'Toque em um dia para ver o motivo.')),
         botaoIcone('direita', 'Próximo mês', () => { location.hash = rota(visao, somarMeses(mes, 1)); })),
       h('div', { class: 'pagina-acoes' },
-        visao === 'grade' ? botao('Imprimir', { icone: 'imprimir', aoClicar: imprimirGrade }) : null)),
+        botao('Imprimir', { icone: 'imprimir', aoClicar: () => (visao === 'grade' ? imprimirGrade() : imprimirPessoas()) }))),
     h('nav', { class: 'abas', 'aria-label': 'Visões' }, VISOES.map((v) => h('a', {
       class: 'aba', href: rota(v.id, mes), 'aria-current': v.id === visao ? 'page' : null,
     }, v.texto))),
@@ -115,17 +118,60 @@ export async function tela(raiz, [visaoParam, mesParam]) {
   function explicar(p, data, s) {
     const feriado = estado.feriados.find((x) => x.data === data);
     const titulo = { folga: 'Folga', ausente: 'Ausente', fora: 'Fora da equipe', trabalha: 'Trabalha' }[s.tipo];
+    const admin = podeEditar();
     const corpo = h('div', { class: 'pilha' },
       h('div', { class: ['aviso', s.tipo === 'trabalha' ? 'aviso-ok' : 'aviso-info'] }, icone(s.tipo === 'trabalha' ? 'ok' : 'porque'),
         h('div', null, h('strong', null, titulo), s.motivo?.texto || (s.onde ? `Na escala: ${s.onde}` : 'Sem folga prevista neste dia.'))),
       feriado ? h('p', null, h('strong', null, 'Feriado: '), feriado.nome) : null,
       h('p', { class: 'dica' }, s.previsto
         ? 'Este dia ainda não tem escala salva: é a previsão pela regra de folga do cadastro.'
-        : 'Conforme a escala salva deste dia.'));
-    dialogo({
-      titulo: p.nome, descricao: `${dataPorExtenso(data)} de ${data.slice(0, 4)}`, corpo,
-      acoes: [{ texto: 'Fechar', valor: null }, { texto: 'Abrir a escala do dia', tipo: 'primario', valor: 'abrir' }],
-    }).then((v) => { if (v === 'abrir') location.hash = `#/dia/${data}`; });
+        : 'Conforme a escala salva deste dia.'),
+      admin && s.tipo !== 'fora' ? h('p', { class: 'dica' }, s.tipo === 'trabalha'
+        ? '"Dar folga" muda só a escala deste dia. Para mudar a regra de sempre, abra a ficha.'
+        : '"Escalar" coloca a pessoa para trabalhar só neste dia, como exceção. Para mudar a regra de sempre, abra a ficha.') : null);
+    const acoes = [{ texto: 'Ver ficha', icone: 'usuario', valor: 'ficha' }, { texto: 'Abrir a escala do dia', valor: 'abrir' }];
+    if (admin && s.tipo === 'trabalha') acoes.push({ texto: 'Dar folga neste dia', tipo: 'primario', icone: 'folga', valor: 'folga' });
+    if (admin && (s.tipo === 'folga' || s.tipo === 'ausente')) acoes.push({ texto: 'Escalar neste dia', tipo: 'primario', icone: 'mover', valor: 'escalar' });
+    dialogo({ titulo: p.nome, descricao: `${dataPorExtenso(data)} de ${data.slice(0, 4)}`, corpo, acoes, classe: 'dialogo-dia-folga' }).then((v) => {
+      if (v === 'abrir') location.hash = `#/dia/${data}`;
+      else if (v === 'ficha') location.hash = `#/equipe/${p.id}`;
+      else if (v === 'folga') mudarDia(p, data, { tipo: 'folga' });
+      else if (v === 'escalar') escalar(p, data);
+    });
+  }
+
+  // Base do dia para editar: rascunho, publicada ou gerada pelo padrão.
+  const baseDoDia = (data) => { const l = escalas.get(data); return structuredClone(l?.rascunho || l?.publicada || gerarDia(data, ctx())); };
+
+  async function escalar(p, data) {
+    const base = baseDoDia(data);
+    const opcoes = [...base.turnos.map((t) => ({ valor: { tipo: 'turno', id: t.id }, texto: t.nome, dica: `${t.entrada} – ${t.saida}`, icone: 'relogio' })),
+      ...base.grupos.map((g) => ({ valor: { tipo: 'grupo', id: g.id }, texto: g.nome, icone: 'equipe' }))];
+    if (!opcoes.length) { notificar('Não há turnos cadastrados para escalar.', { tipo: 'erro' }); return; }
+    const destino = await escolherAcao(`Escalar ${p.nome} em ${dataBR(data)}`, opcoes, 'Escolha o turno ou bloco. Vale só para este dia.');
+    if (destino) mudarDia(p, data, destino);
+  }
+
+  async function mudarDia(p, data, destino) {
+    const linha = escalas.get(data);
+    const base = baseDoDia(data);
+    const s = situacao(p, data, ctx());
+    const novo = mover(base, { id: p.id, nome: p.nome }, destino, destino.tipo === 'folga' && !s.disponivel ? s.motivo : undefined);
+    const rascunho = !!linha?.rascunho || avisos(novo, ctx()).some((a) => a.bloqueia);
+    const texto = rascunho
+      ? `A mudança vai para o rascunho de ${dataBR(data)}. Publique na escala do dia para valer.`
+      : linha?.publicada ? `A escala publicada de ${dataBR(data)} será atualizada com a mudança.` : `O dia ${dataBR(data)} ainda não tem escala: ela será gerada pelo padrão e publicada com a mudança.`;
+    if (!(await confirmar({ titulo: destino.tipo === 'folga' ? `Dar folga a ${p.nome}?` : `Escalar ${p.nome}?`, texto, confirmar: rascunho ? 'Salvar no rascunho' : 'Publicar' }))) return;
+    try {
+      const args = { p_data: data, p_conteudo: novo, p_versao: linha?.versao || 0 };
+      const nova = await estado.api.rpc(rascunho ? 'salvar_rascunho' : 'publicar_escala', args);
+      escalas.set(data, nova);
+      if (!rascunho) estado.temEscalaPublicada = true;
+      notificar(rascunho ? 'Rascunho atualizado.' : `Escala de ${dataBR(data)} publicada.`);
+      desenhar();
+    } catch (e) {
+      mostrarErro(e, 'Não foi possível salvar a mudança');
+    }
   }
 
   const rotuloDia = (p, data, s) => `${p.nome}, ${dataBR(data)}: ${s.tipo === 'trabalha' ? 'trabalha' : s.motivo?.texto || s.tipo}${s.previsto ? ' (previsto)' : ''}`;
@@ -195,6 +241,38 @@ export async function tela(raiz, [visaoParam, mesParam]) {
     if (!estado.colaboradores.length) { limpar(resultado, aviso('info', 'Nenhuma pessoa cadastrada ainda. Cadastre a equipe na aba Equipe.')); return; }
     if (!lista.length) { limpar(resultado, h('p', { class: 'vazio-bloco' }, 'Ninguém encontrado com esses filtros.')); return; }
     limpar(resultado, visao === 'grade' ? desenharGrade(lista, dias) : desenharPessoas(lista, dias));
+  }
+
+  async function imprimirPessoas() {
+    const o = opcoesCalendariosSalvas();
+    const lista = pessoasDoPeriodo(diasMes);
+    if (!lista.length) { notificar('Ninguém para imprimir com esses filtros.', { tipo: 'info' }); return; }
+    const radio = (nome, valor, atual, t, dica, aoMudar) => h('label', { class: 'cartao-opcao' },
+      h('input', { type: 'radio', name: nome, checked: atual === valor, onchange: aoMudar }),
+      h('span', null, h('strong', null, t), dica ? h('small', null, dica) : null));
+    const corpo = h('div', { class: 'pilha' },
+      h('p', { class: 'rotulo' }, 'Calendários por linha'),
+      h('div', { class: 'cartoes-opcao', role: 'radiogroup', 'aria-label': 'Calendários por linha' },
+        Object.entries(COLUNAS_CALENDARIOS).map(([k, t]) => radio('colunas-cal', Number(k), o.colunas, t, null, () => { o.colunas = Number(k); }))),
+      h('p', { class: 'rotulo' }, 'Tamanho'),
+      h('div', { class: 'cartoes-opcao', style: { gridTemplateColumns: '1fr' }, role: 'radiogroup', 'aria-label': 'Tamanho' },
+        Object.entries(TAMANHOS).map(([k, t]) => radio('tamanho-cal', k, o.tamanho, t.nome, t.dica, () => { o.tamanho = k; }))));
+    const filtrado = f.termo || f.funcao || f.turma;
+    const ok = await dialogo({
+      titulo: 'Imprimir calendários de folgas',
+      descricao: `${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}${filtrado ? ' (com os filtros da tela)' : ''}, ${mesPorExtenso(mes)}, em A4.`,
+      corpo, acoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Imprimir', tipo: 'primario', icone: 'imprimir', valor: true }],
+    });
+    if (!ok) return;
+    salvarOpcoesCalendarios(o);
+    const pessoas = lista.map(({ p }) => {
+      const regra = regraVigente(estado.regras, p.id, diasMes[0] > hoje ? diasMes[0] : hoje);
+      return {
+        nome: p.nome, detalhe: [p.funcao, resumoRegra(regra, estado.turmas, hoje)].filter(Boolean).join(' · '),
+        dias: diasMes.map((d) => ({ data: d, ...situacaoDe(p, d) })),
+      };
+    });
+    imprimirCalendariosFolgas(`Folgas — ${mesPorExtenso(mes)}`, diasMes, pessoas, { ...o, feriados: new Map(estado.feriados.map((x) => [x.data, x.nome])) });
   }
 
   async function imprimirGrade() {

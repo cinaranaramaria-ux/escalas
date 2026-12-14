@@ -67,3 +67,9 @@
 - Vale a escala salva do dia (inclusive folgas trocadas à mão); dias sem escala mostram a previsão pela regra, em tom mais claro. Férias, licença e atestado aparecem como "F".
 - Busca, filtros por função e turma, ordem (padrão da escala, nome, função ou entrada) e período (do dia X até Y) na grade. Impressão da grade em A4 deitado, com domingos e feriados destacados e escolha de tamanho.
 - Validação: 19 testes de regras e 17 casos de interface passaram (dados de demonstração), incluindo o PDF de uma folha.
+
+## 2026-12-14 — Folgas: imprimir por pessoa e mudar o dia direto do calendário
+- "Imprimir" também na visão Por pessoa: um calendário do mês por pessoa (nome, função, regra, total de folgas, X nas folgas e F nas ausências), 2, 3 ou 4 por linha em A4. Imprime quem está na tela: todos ou só os filtrados.
+- Ao tocar num dia: "Ver ficha" abre a ficha da pessoa; o administrador pode "Dar folga neste dia" ou "Escalar neste dia" (escolhendo o turno ou bloco). A mudança vale só para aquele dia: publica a escala do dia (gerada pelo padrão se ainda não existir) ou, se o dia já tem rascunho, vai para o rascunho.
+- Validação: 19 testes de regras e 17 casos de interface passaram (dados de demonstração).
+

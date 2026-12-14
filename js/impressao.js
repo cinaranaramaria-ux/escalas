@@ -248,3 +248,45 @@ export function imprimirGradeFolgas(titulo, dias, linhas, opcoes) {
   montarImpressaoGrade(titulo, dias, linhas, opcoes);
   window.print();
 }
+
+// ───────────── Calendários de folgas por pessoa (A4 em pé) ─────────────
+export const COLUNAS_CALENDARIOS = { 2: 'Dois', 3: 'Três', 4: 'Quatro' };
+const CHAVE_CALENDARIOS = 'escalas.impressao.calendarios';
+export function opcoesCalendariosSalvas() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CHAVE_CALENDARIOS) || '{}');
+    return { tamanho: TAMANHOS[o.tamanho] ? o.tamanho : 'normal', colunas: COLUNAS_CALENDARIOS[o.colunas] ? Number(o.colunas) : 3 };
+  } catch { return { tamanho: 'normal', colunas: 3 }; }
+}
+export const salvarOpcoesCalendarios = (o) => localStorage.setItem(CHAVE_CALENDARIOS, JSON.stringify(o));
+const MARCA = { folga: 'X', ausente: 'F', fora: '—', trabalha: '' };
+
+/**
+ * Um calendário do mês por pessoa, vários por linha.
+ * @param pessoas [{nome, detalhe, dias: [{data, tipo}]}]
+ */
+export function montarImpressaoCalendarios(titulo, dias, pessoas, { tamanho = 'normal', colunas = 3, feriados = new Map() } = {}) {
+  const area = document.getElementById('impressao');
+  const vazios = diaSemana(dias[0]);
+  limpar(area, h('div', { class: ['ci-folha', `ci-colunas-${colunas}`] },
+    h('h1', { class: 'q-titulo-folha' }, titulo),
+    h('div', { class: 'ci-grade' }, pessoas.map((p) => {
+      const folgas = p.dias.filter((d) => d.tipo === 'folga').length;
+      return h('section', { class: 'ci-pessoa' },
+        h('header', { class: 'ci-cab' }, h('span', { class: 'ci-nome' }, p.nome), h('span', { class: 'ci-total' }, `${folgas} folga${folgas === 1 ? '' : 's'}`)),
+        p.detalhe ? h('p', { class: 'ci-detalhe' }, p.detalhe) : null,
+        h('div', { class: 'ci-mes' },
+          LETRAS_DIA.map((l, i) => h('span', { class: ['ci-letra', i === 0 && 'ci-domingo'] }, l)),
+          Array.from({ length: vazios }, () => h('span', { class: 'ci-vazio' })),
+          p.dias.map((d) => h('span', { class: ['ci-dia', `ci-${d.tipo}`, diaSemana(d.data) === 0 && 'ci-domingo', feriados.has(d.data) && 'ci-feriado'] },
+            h('b', null, String(Number(d.data.slice(8)))), MARCA[d.tipo] ? h('i', null, MARCA[d.tipo]) : null))));
+    })),
+    h('p', { class: 'gi-nota' }, 'X = folga · F = férias, licença ou atestado.')));
+  area.className = `area-impressao imp-${tamanho} modelo-calendarios`;
+  return area;
+}
+
+export function imprimirCalendariosFolgas(titulo, dias, pessoas, opcoes) {
+  montarImpressaoCalendarios(titulo, dias, pessoas, opcoes);
+  window.print();
+}
