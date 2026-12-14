@@ -61,6 +61,7 @@ const ICONES = {
   voltar: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
   menu: 'M3 12h18M3 6h18M3 18h18',
   copiar: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  quadro: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   colar: 'M9 4h6v3H9zM16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2',
 };
 

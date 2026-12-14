@@ -190,6 +190,37 @@ await caso('mudança de regra programada aparece na ficha e é cancelada ao troc
   await p.context().close();
 });
 
+await caso('quadro livre: criar pelas turmas, mover pessoa tocando, novo bloco e salvar', async () => {
+  const p = await novaPagina({ width: 390, height: 860 });
+  await p.goto(`${BASE}/?demo#/quadros`);
+  await p.getByText('Nenhum quadro ainda').waitFor();
+  await p.getByRole('button', { name: 'Criar o primeiro quadro' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Criar' }).click();
+  await p.getByRole('heading', { name: 'Folgas da semana e domingos' }).waitFor();
+  const blocos = p.locator('section.quadro-bloco:not(.quadro-sem)');
+  assert.ok(await blocos.count() >= 2, 'um bloco por turma e domingo');
+  await p.locator('section.quadro-bloco', { hasText: 'Turma A' }).first().getByText(/domingo \d{2}\/\d{2}/).waitFor();
+
+  // Novo bloco e mover uma pessoa para ele tocando no nome (celular).
+  await p.getByRole('button', { name: 'Novo bloco' }).click();
+  await p.getByRole('dialog').getByLabel('Título').fill('Treinamento');
+  await p.getByRole('dialog').getByRole('button', { name: 'Criar bloco' }).click();
+  await p.getByRole('button', { name: 'Ana Souza. Mover' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /Treinamento/ }).click();
+  const treino = p.locator('section.quadro-bloco', { hasText: 'Treinamento' });
+  await treino.getByText('Ana Souza').waitFor();
+  await p.getByText('Alterações não salvas.').waitFor();
+  await p.getByRole('button', { name: 'Salvar quadro' }).click();
+  await p.getByText('Tudo salvo.').waitFor();
+  await p.reload();
+  await p.locator('section.quadro-bloco', { hasText: 'Treinamento' }).getByText('Ana Souza').waitFor();
+  const [q] = await p.evaluate(() => window.__escalasDemo.listar('quadros'));
+  assert.equal(q.conteudo.blocos.filter((b) => b.pessoas.includes('demo-ana')).length, 1, 'Ana em um só bloco');
+  const largura = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(largura <= 390, `sem rolagem horizontal: ${largura}`);
+  await p.context().close();
+});
+
 await caso('usuário de leitura só consulta: sem Configurar e sem edição', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/calendario`);
@@ -310,7 +341,7 @@ for (const largura of [360, 390, 768, 1280]) {
     await p.goto(`${BASE}/?demo`);
     await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
     await p.getByText(/Rascunho salvo às/).waitFor();
-    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/feriados', '#/ajuda']) {
+    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/quadros', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/feriados', '#/ajuda']) {
       await p.evaluate((r) => { location.hash = r; }, rota);
       await p.waitForTimeout(250);
       const excesso = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

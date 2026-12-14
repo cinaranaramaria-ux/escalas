@@ -212,7 +212,7 @@ export function criarApiSupabase({ url, chave, fetch: f = globalThis.fetch.bind(
 }
 
 // ───────────────────────── Memória (demonstração) ─────────────────────────
-const TABELAS = ['perfis', 'colaboradores', 'turmas', 'regras_folga', 'afastamentos', 'feriados', 'turnos', 'grupos', 'padrao', 'escalas'];
+const TABELAS = ['perfis', 'colaboradores', 'turmas', 'regras_folga', 'afastamentos', 'feriados', 'turnos', 'grupos', 'padrao', 'escalas', 'quadros'];
 
 export function criarApiMemoria({ dados, armazenamento = globalThis.sessionStorage, chave = 'escalas.demo' } = {}) {
   let db;

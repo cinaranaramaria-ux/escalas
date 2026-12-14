@@ -47,3 +47,9 @@
 - Problema: a migração cria, para quem tinha o domingo de referência no futuro, uma regra de turma que começa nesse domingo. Ao trocar a pessoa de turma "a partir de hoje", essa regra antiga programada continuava valendo a partir da data dela, e a ficha não mostrava isso (a prévia ignorava as regras da pessoa).
 - A ficha agora avisa as mudanças programadas (data e regra), com botão para cancelar cada uma. A prévia das 4 semanas usa as regras reais da pessoa como ficarão ao salvar. Ao trocar a regra, se houver mudança programada depois da data escolhida, o sistema pergunta se deve cancelá-la.
 - Validação: 17 testes de regras e 15 casos de interface passaram (dados de demonstração).
+
+## 2026-12-14 — Aba Quadros (tabelas livres)
+- Nova aba "Quadros": tabelas montadas à mão, como a folha de folgas da semana e domingos por turma. Blocos com título e detalhe; pessoas movidas tocando no nome (celular) ou arrastando (computador), com ordem dentro do bloco; lista "Sem bloco" com busca; vários quadros (criar, renomear, duplicar, excluir). Salvamento manual com aviso de alteração por outra pessoa. Não mexe em escalas nem regras.
+- "Começar pelas turmas" monta um bloco por turma e domingo de folga, já com as pessoas, pela regra vigente.
+- Migração `006_quadros.sql` (tabela `quadros` com RLS: leitura para quem lê, edição só administrador). No celular, "Ajuda" sai da barra inferior (continua no menu da conta) para caber "Quadros".
+- Validação: 17 testes de regras, 3 de quadros, 12 de migração e 16 casos de interface passaram (dados de demonstração). Migração 006 não executada em banco real.

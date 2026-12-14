@@ -7,6 +7,7 @@ const TELAS = {
   dia: () => import('./telas/dia.js'),
   calendario: () => import('./telas/calendario.js'),
   equipe: () => import('./telas/equipe.js'),
+  quadros: () => import('./telas/quadros.js'),
   configurar: () => import('./telas/configurar.js'),
   ajuda: () => import('./telas/ajuda.js'),
 };
@@ -15,8 +16,9 @@ const NAV = [
   { rota: 'dia', texto: 'Escala do dia', dica: 'Ver, ajustar e imprimir', icone: 'dia' },
   { rota: 'calendario', texto: 'Calendário', dica: 'O mês inteiro e gerar escalas', icone: 'calendario' },
   { rota: 'equipe', texto: 'Equipe', dica: 'Pessoas, folgas e férias', icone: 'equipe' },
+  { rota: 'quadros', texto: 'Quadros', dica: 'Tabelas livres de folgas', icone: 'quadro' },
   { rota: 'configurar', texto: 'Configurar', dica: 'Turnos, turmas e padrão', icone: 'configurar', admin: true },
-  { rota: 'ajuda', texto: 'Ajuda', dica: 'Como o sistema funciona', icone: 'ajuda' },
+  { rota: 'ajuda', texto: 'Ajuda', dica: 'Como o sistema funciona', icone: 'ajuda', secundario: true },
 ];
 
 const app = document.getElementById('app');
@@ -65,7 +67,7 @@ async function iniciar() {
 function montarEstrutura() {
   const perfil = estado.sessao.perfil;
   const nav = h('nav', { class: 'navegacao', 'aria-label': 'Principal' },
-    NAV.filter((n) => !n.admin || podeEditar()).map((n) => h('a', { class: 'nav-item', href: `#/${n.rota}`, dataset: { rota: n.rota } },
+    NAV.filter((n) => !n.admin || podeEditar()).map((n) => h('a', { class: ['nav-item', n.secundario && 'nav-secundario'], href: `#/${n.rota}`, dataset: { rota: n.rota } },
       icone(n.icone),
       h('span', { class: 'nav-texto' }, n.texto, h('span', { class: 'nav-dica' }, n.dica)))));
   principal = h('main', { class: 'principal', id: 'conteudo', tabIndex: -1 });
