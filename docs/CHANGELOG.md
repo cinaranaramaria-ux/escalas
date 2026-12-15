@@ -78,3 +78,11 @@
 - O motivo da folga mantida agora diz qual domingo conta naquela semana. Ajuda acompanha a regra em vigor.
 - Migração `007_regra_domingo.sql`. Sem ela, o site funciona com a semana vigente e a tela avisa.
 - Validação: 21 testes de regras, 3 de quadros, 12 de migração e 18 casos de interface passaram (dados de demonstração). Migração 007 não executada em banco real.
+
+## 2026-12-15 — Escala manual
+- Nova tela "Escala manual" (menu lateral; no celular, menu da conta) para quando a escala vem pronta e não segue as regras, ex.: do RH. Turnos como planilha, com entrada, intervalo, saída e observação de cada pessoa na própria tabela; turnos podem ser criados, editados, reordenados e excluídos só naquela folha; várias pessoas de uma vez e nomes fora do cadastro.
+- Começa pelo padrão (sem tirar ninguém por folga), pela escala de um dia ou em branco. Mostra quem ficou fora da folha e coloca todos em Folgas com um botão.
+- Salva várias folhas, com duplicar, renomear e excluir. Na impressão (Clássico ou Novo) só mudam a data e o feriado. Não altera a Escala do dia nem as regras.
+- Guardada na tabela `quadros` (`conteudo.tipo = 'escala'`): não precisa de migração além da 006.
+- Correção: os nomes em "Folgas" voltam a ter a cor própria na Escala do dia (a classe CSS era montada errada).
+- Validação: 21 testes de regras, 3 de quadros, 2 da escala manual, 12 de migração e 19 casos de interface passaram (dados de demonstração).

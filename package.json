@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/servidor.mjs 5180",
-    "test": "node --test tests/regras.test.mjs tests/migracao.test.mjs && node tests/ui.test.mjs",
+    "test": "node --test tests/regras.test.mjs tests/quadro.test.mjs tests/manual.test.mjs tests/migracao.test.mjs && node tests/ui.test.mjs",
     "test:regras": "node --test tests/regras.test.mjs",
     "test:ui": "node tests/ui.test.mjs",
     "test:migracao": "node --test tests/migracao.test.mjs"

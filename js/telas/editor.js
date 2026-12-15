@@ -1,4 +1,4 @@
-// Editor da escala, usado na Escala do dia e no Padrão da escala.
+// Editor da escala, usado na Escala do dia, no Padrão da escala e na Escala manual.
 import { excecaoDaPessoa, feriasDoDia, folgasDoDia, horarioTurno, locais, mover, remover, reordenar, resumoExcecao, situacao } from '../regras.js';
 import { ctx, estado } from '../store.js';
 import { botao, botaoIcone, campo, confirmar, dialogo, escolherAcao, h, icone, limpar } from '../ui.js';
@@ -9,13 +9,15 @@ const PERIODOS = { manha: 'Manhã', tarde: 'Tarde / noite' };
  * @param {object} op
  * @param {object} op.conteudo     estrutura da escala (ver regras.js)
  * @param {boolean} op.editavel
- * @param {'dia'|'padrao'} op.modo
+ * @param {'dia'|'padrao'|'manual'} op.modo   manual: sem regras de folga, com horários na tabela
  * @param {(c: object) => void} op.aoMudar
  */
 export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => {} }) {
   let atual = structuredClone(conteudo);
   const raiz = h('div', { class: 'pilha' });
-  const ehDia = modo === 'dia';
+  const manual = modo === 'manual';
+  const ehDia = modo !== 'padrao'; // tem folgas e observações
+  const comRegras = modo === 'dia';
 
   const mudar = (novo, redesenhar = true) => {
     atual = novo;
@@ -32,7 +34,7 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
 
   const motivoFolga = (id) => {
     const c = estado.colaboradores.find((x) => x.id === id);
-    return c && ehDia ? situacao(c, atual.data, ctx()).motivo : null;
+    return c && comRegras ? situacao(c, atual.data, ctx()).motivo : null;
   };
 
   async function moverPara(pessoa, origemId) {
@@ -84,8 +86,8 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     if (!editavel) return;
     const opcoes = [
       { valor: 'mover', texto: 'Mover para…', dica: 'Outro turno, bloco ou folga', icone: 'mover' },
-      local.tipo === 'turno' ? { valor: 'nota', texto: 'Horário e observação', dica: 'Entrada, intervalo e saída diferentes do turno', icone: 'nota' } : null,
-      ehDia ? { valor: 'folga', texto: 'Marcar folga neste dia', dica: 'Vai para a lista de folgas', icone: 'folga' } : null,
+      local.tipo === 'turno' && !manual ? { valor: 'nota', texto: 'Horário e observação', dica: 'Entrada, intervalo e saída diferentes do turno', icone: 'nota' } : null,
+      ehDia && local.tipo !== 'folga' ? { valor: 'folga', texto: 'Marcar folga neste dia', dica: 'Vai para a lista de folgas', icone: 'folga' } : null,
       { valor: 'remover', texto: 'Tirar da escala', dica: 'A pessoa fica sem lugar neste dia', icone: 'lixo', perigo: true },
     ].filter(Boolean);
     const acao = await escolherAcao(pessoa.nome, opcoes, `Está em: ${local.nome}`);
@@ -116,11 +118,116 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     if (escolha === 'remover') mudar(remover(atual, f.id));
   }
 
+  // ───── Escala manual: várias pessoas de uma vez e turnos editáveis ─────
+  async function adicionarVarias(destino) {
+    const onde = locais(atual);
+    const normal = (s) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+    const lista = estado.colaboradores.filter((c) => c.ativo).map((c) => ({ c, lugar: (onde.get(c.id) || [])[0] || null }))
+      .filter((x) => x.lugar?.id !== destino.id)
+      .sort((a, b) => (a.lugar ? 1 : 0) - (b.lugar ? 1 : 0) || a.c.nome.localeCompare(b.c.nome, 'pt-BR'));
+    const marcados = new Set();
+    const busca = h('input', { type: 'search', placeholder: 'Buscar pelo nome', 'aria-label': 'Buscar pessoa' });
+    const avulso = h('input', { type: 'text', maxlength: 80, placeholder: 'Ex.: Maria (outra loja)' });
+    const ul = h('ul', { class: 'lista' });
+    const desenharLista = () => {
+      const achados = lista.filter((x) => normal(x.c.nome).includes(normal(busca.value.trim())));
+      limpar(ul, achados.length ? achados.map(({ c, lugar }) => h('li', null, h('label', { class: 'item-lista item-marcavel' },
+        h('input', { type: 'checkbox', checked: marcados.has(c.id), onchange: (e) => { if (e.target.checked) marcados.add(c.id); else marcados.delete(c.id); } }),
+        h('span', { class: 'principal-item' }, h('span', { class: 'titulo-item' }, c.nome),
+          h('span', { class: 'detalhe-item' }, lugar ? `Está em ${lugar.nome} (será movida)` : c.funcao || 'Fora da folha')))))
+        : h('li', { class: 'vazio-bloco' }, 'Ninguém encontrado.'));
+    };
+    busca.addEventListener('input', desenharLista);
+    desenharLista();
+    const ok = await dialogo({
+      titulo: `Adicionar em ${destino.nome}`, descricao: 'Marque uma ou mais pessoas.',
+      corpo: h('div', { class: 'pilha' }, busca, campo('Ou digite um nome que não está no cadastro', avulso), ul),
+      acoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Adicionar', tipo: 'primario', valor: true }],
+    });
+    if (!ok) return;
+    const novos = lista.filter((x) => marcados.has(x.c.id)).map(({ c }) => ({ id: c.id, nome: c.nome }));
+    if (avulso.value.trim()) novos.push({ id: `avulso-${crypto.randomUUID()}`, nome: avulso.value.trim() });
+    if (novos.length) mudar(novos.reduce((e, p) => mover(e, p, destino), atual));
+  }
+
+  async function editarTurno(t) {
+    const i = t ? atual.turnos.findIndex((x) => x.id === t.id) : -1;
+    const entrada = h('input', { type: 'time', value: t?.entrada || '08:00' });
+    const saida = h('input', { type: 'time', value: t?.saida || '16:20' });
+    const intervalo = h('input', { type: 'text', value: t?.intervalo || '', maxlength: 30, placeholder: 'Ex.: 12:00/13:00' });
+    const nome = h('input', { type: 'text', value: t && t.nome !== horarioTurno(t) ? t.nome : '', maxlength: 40 });
+    const periodo = h('select', null, Object.entries(PERIODOS).map(([k, v]) => h('option', { value: k, selected: k === (t?.periodo || 'manha') }, v)));
+    const acao = await dialogo({
+      titulo: t ? `Editar ${t.nome}` : 'Novo turno', descricao: 'Vale só nesta escala manual.',
+      corpo: h('div', { class: 'form-grade duas' },
+        campo('Entrada', entrada), campo('Saída', saida), campo('Intervalo', intervalo),
+        campo('Período', periodo, 'Conta os caixas da manhã e da tarde na folha.'),
+        campo('Nome (opcional)', nome, 'Vazio: mostra o horário.')),
+      acoes: [
+        t ? { texto: 'Excluir turno', tipo: 'perigo-suave', valor: 'excluir' } : null,
+        i > 0 ? { texto: 'Subir', valor: 'subir' } : null,
+        t && i < atual.turnos.length - 1 ? { texto: 'Descer', valor: 'descer' } : null,
+        { texto: t ? 'Salvar turno' : 'Criar turno', tipo: 'primario', valor: 'salvar', antes: () => { if (entrada.value && saida.value) return true; entrada.focus(); return false; } },
+      ].filter(Boolean),
+    });
+    if (!acao) return;
+    const novo = structuredClone(atual);
+    if (acao === 'excluir') {
+      const n = novo.turnos[i].pessoas.length;
+      if (n && !(await confirmar({ titulo: `Excluir ${t.nome}?`, texto: `${n} pessoa(s) ficam fora da folha.`, confirmar: 'Excluir', perigo: true }))) return;
+      novo.turnos.splice(i, 1);
+    } else if (acao === 'salvar') {
+      const dados = { entrada: entrada.value, saida: saida.value, intervalo: intervalo.value.trim(), periodo: periodo.value };
+      dados.nome = nome.value.trim() || horarioTurno(dados);
+      if (t) Object.assign(novo.turnos[i], dados); else novo.turnos.push({ id: `manual-${crypto.randomUUID()}`, ...dados, pessoas: [] });
+    } else {
+      const [x] = novo.turnos.splice(i, 1);
+      novo.turnos.splice(i + (acao === 'subir' ? -1 : 1), 0, x);
+    }
+    mudar(novo);
+  }
+
+  // Turno como planilha: cada célula é um campo; vazio = horário do turno.
+  function blocoTurnoManual(t) {
+    const local = { tipo: 'turno', id: t.id, nome: t.nome };
+    const colunas = [['entrada', 'Entrada', t.entrada, 5], ['intervalo', 'Intervalo', t.intervalo, 30], ['saida', 'Saída', t.saida, 5], ['nota', 'Observação', '', 60]];
+    const valorDe = (p, chave) => { const e = excecaoDaPessoa(p); return chave === 'nota' ? e.resto : e[chave]; };
+    const gravar = (pessoaId, chave, valor) => {
+      const novo = structuredClone(atual);
+      const p = novo.turnos.find((x) => x.id === t.id).pessoas.find((x) => x.id === pessoaId);
+      if (chave !== 'nota') {
+        const e = excecaoDaPessoa(p); // horários que estavam escritos na observação viram campos
+        Object.assign(p, { entrada: e.entrada, intervalo: e.intervalo, saida: e.saida, nota: e.resto });
+      }
+      p[chave] = valor.trim();
+      for (const k of ['entrada', 'intervalo', 'saida']) if (!p[k]) delete p[k];
+      mudar(novo, false);
+    };
+    const celula = (p, [chave, rotulo, doTurno, max]) => h('td', null, editavel
+      ? h('input', { type: 'text', value: valorDe(p, chave), placeholder: doTurno || rotulo, maxlength: max, 'aria-label': `${rotulo} de ${p.nome}`, oninput: (ev) => gravar(p.id, chave, ev.target.value) })
+      : valorDe(p, chave) || doTurno);
+    return destinoSoltar(h('section', { class: 'cartao bloco-escala bloco-largo', 'aria-label': t.nome },
+      h('header', { class: 'cartao-topo' },
+        h('div', { style: { flex: '1' } }, h('h3', { class: 'horario' }, t.nome),
+          h('span', { class: 'periodo' }, [t.nome !== horarioTurno(t) ? horarioTurno(t) : null, PERIODOS[t.periodo]].filter(Boolean).join(' · '))),
+        h('span', { class: 'contagem', title: 'Pessoas neste turno' }, String(t.pessoas.length)),
+        editavel ? botaoIcone('editar', `Editar turno ${t.nome}`, () => editarTurno(t), { class: 'pequeno' }) : null),
+      h('div', { class: 'cartao-corpo compacto', style: { overflowX: 'auto' } }, h('table', { class: 'tabela-grupo tabela-manual' },
+        h('thead', null, h('tr', null, h('th', null, 'Nome'), colunas.map(([, r]) => h('th', null, r)), editavel ? h('th', { class: 'sr' }, 'Ações') : null)),
+        h('tbody', null, t.pessoas.length ? t.pessoas.map((p, i) => posicaoSoltar(h('tr', null,
+          h('td', null, editavel ? chipPessoa(p, local, { semNota: true }) : p.nome),
+          colunas.map((c) => celula(p, c)),
+          editavel ? h('td', { class: 'acoes-linha' }, setas(local, p, i, t.pessoas.length), botaoIcone('lixo', `Tirar ${p.nome} de ${t.nome}`, () => mudar(remover(atual, p.id)), { class: 'pequeno' })) : null), local, i))
+          : h('tr', null, h('td', { colspan: 6, class: 'vazio-bloco' }, 'Ninguém ainda.'))))),
+      editavel ? botao('Adicionar pessoas', { icone: 'mais', class: 'adicionar btn-pequeno', aoClicar: () => adicionarVarias(local) }) : null), local);
+  }
+
   // ───── Escolher pessoa para um lugar ─────
   async function adicionar(destino) {
+    if (manual) { await adicionarVarias(destino); return; }
     const onde = locais(atual);
     const lista = estado.colaboradores.filter((c) => c.ativo).map((c) => {
-      const s = ehDia ? situacao(c, atual.data, ctx()) : { disponivel: true, motivo: null };
+      const s = comRegras ? situacao(c, atual.data, ctx()) : { disponivel: true, motivo: null };
       const lugar = (onde.get(c.id) || [])[0] || null;
       let status = 'Disponível';
       let ordem = 0;
@@ -211,11 +318,11 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
   // ───── Desenho ─────
   const chipPessoa = (pessoa, local, extra = {}) => arrastavel(h(editavel || extra.clicavel ? 'button' : 'div', {
     type: editavel || extra.clicavel ? 'button' : undefined,
-    class: ['pessoa', extra.classe],
+    class: ['pessoa', ...(extra.classe || [])],
     'aria-label': editavel ? `${pessoa.nome}, ${local.nome}. Abrir ações` : undefined,
     onclick: extra.aoClicar || (() => acoesPessoa(pessoa, local)),
   },
-  h('span', { class: 'pessoa-nome' }, pessoa.nome, (() => { const n = extra.nota || (local.tipo === 'turno' ? resumoExcecao(pessoa) : pessoa.nota); return n ? h('span', { class: 'pessoa-nota' }, n) : null; })()),
+  h('span', { class: 'pessoa-nome' }, pessoa.nome, (() => { const n = extra.semNota ? '' : extra.nota || (local.tipo === 'turno' ? resumoExcecao(pessoa) : pessoa.nota); return n ? h('span', { class: 'pessoa-nota' }, n) : null; })()),
   editavel ? icone('mover') : extra.clicavel ? icone('porque') : null), pessoa, local.id);
 
   function blocoTurno(t) {
@@ -263,19 +370,19 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
     const ferias = feriasDoDia(atual);
     const lista = destinoSoltar(h('ul', { class: 'pessoas', 'aria-label': 'Pessoas de folga' },
       folgas.length ? folgas.map((f) => h('li', null, chipPessoa(f, local, {
-        classe: ['pessoa-folga', `tipo-${f.motivo?.tipo || 'folga'}`], nota: f.motivo?.texto, clicavel: true, aoClicar: () => explicarFolga(f),
+        classe: ['pessoa-folga', `tipo-${f.motivo?.tipo || 'folga'}`], nota: manual ? '' : f.motivo?.texto, semNota: manual, clicavel: !manual, aoClicar: () => (manual ? acoesPessoa(f, local) : explicarFolga(f)),
       }))) : h('li', { class: 'vazio-bloco' }, 'Ninguém de folga.')), local);
     return h('section', { class: 'cartao bloco-escala bloco-largo', 'aria-label': 'Folgas e ausências' },
       h('header', { class: 'cartao-topo' },
         icone('folga'),
         h('h3', null, 'Folgas e ausências'),
         h('span', { class: 'contagem' }, String(folgas.length))),
-      h('p', { class: 'dica', style: { padding: '8px 16px 0' } }, 'Toque em um nome para ver por que a pessoa está de folga.'),
+      manual ? null : h('p', { class: 'dica', style: { padding: '8px 16px 0' } }, 'Toque em um nome para ver por que a pessoa está de folga.'),
       lista,
       ferias.length ? h('div', { class: 'linha-ferias' },
         h('strong', null, 'De férias '), h('small', null, '(não contam como folga nem saem na impressão)'),
         h('ul', { class: 'pessoas', 'aria-label': 'Pessoas de férias' }, ferias.map((f) => h('li', null, chipPessoa(f, local, {
-          classe: ['pessoa-folga', 'tipo-ferias'], nota: f.motivo?.texto, clicavel: true, aoClicar: () => explicarFolga(f),
+          classe: ['pessoa-folga', 'tipo-ferias'], nota: f.motivo?.texto, clicavel: !manual, aoClicar: () => (manual ? acoesPessoa(f, local) : explicarFolga(f)),
         }))))) : null,
       editavel ? botao('Marcar folga', { icone: 'mais', class: 'adicionar btn-pequeno', aoClicar: () => adicionar(local) }) : null);
   }
@@ -299,10 +406,11 @@ export function criarEditor({ conteudo, editavel, modo = 'dia', aoMudar = () => 
   function desenhar() {
     const semEstrutura = !atual.turnos.length && !atual.grupos.length;
     limpar(raiz,
-      semEstrutura ? h('div', { class: 'aviso aviso-alerta' }, icone('alerta'), h('div', null,
+      semEstrutura && !manual ? h('div', { class: 'aviso aviso-alerta' }, icone('alerta'), h('div', null,
         'Ainda não há turnos cadastrados. ', h('a', { href: '#/configurar/turnos' }, 'Cadastrar turnos'))) : null,
       h('div', { class: 'escala-grade' },
-        atual.turnos.map(blocoTurno),
+        atual.turnos.map(manual ? blocoTurnoManual : blocoTurno),
+        manual && editavel ? h('div', { class: 'bloco-largo' }, botao('Novo turno', { icone: 'mais', aoClicar: () => editarTurno(null) })) : null,
         atual.grupos.filter((g) => g.pagina === 1).map(blocoGrupo),
         ehDia ? blocoFolgas() : null,
         atual.grupos.filter((g) => g.pagina !== 1).map(blocoGrupo),

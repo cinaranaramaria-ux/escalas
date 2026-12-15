@@ -41,3 +41,8 @@
 - Data: 2026-12-15. Situação: adotada (mudança de regra pedida pelo usuário).
 - Decisão: regra geral para todas as turmas, com data de início, na tabela `regras_domingo`. Quem decide é a regra vigente no domingo, não no dia da semana: cada domingo de folga desconta de uma semana só, mesmo na troca de regra.
 - Alternativas: guardar em cada versão de turma (obrigaria a editar todas a cada mudança); opção única sem data (mudaria as previsões do passado).
+
+## D009 — Escala manual separada da Escala do dia
+- Data: 2026-12-15. Situação: adotada (pedido do usuário, para meses em que o RH manda a escala pronta).
+- Decisão: folha independente, sem regras, com a data escolhida só na impressão, guardada na tabela `quadros` com um tipo próprio. Consequência: Folgas e Calendário não refletem a escala manual.
+- Alternativas: editar as folgas na Grade do mês e publicar os dias (continuaria preso à geração automática); montar no Excel (perderia cadastro e formato).

@@ -9,6 +9,7 @@ const TELAS = {
   equipe: () => import('./telas/equipe.js'),
   folgas: () => import('./telas/folgas.js'),
   quadros: () => import('./telas/quadros.js'),
+  manual: () => import('./telas/manual.js'),
   configurar: () => import('./telas/configurar.js'),
   ajuda: () => import('./telas/ajuda.js'),
 };
@@ -19,6 +20,7 @@ const NAV = [
   { rota: 'equipe', texto: 'Equipe', dica: 'Pessoas, folgas e férias', icone: 'equipe' },
   { rota: 'folgas', texto: 'Folgas', dica: 'Calendário de folgas de todos', icone: 'folga' },
   { rota: 'quadros', texto: 'Quadros', dica: 'Tabelas livres de folgas', icone: 'quadro' },
+  { rota: 'manual', texto: 'Escala manual', dica: 'Montar à mão e imprimir', icone: 'editar', secundario: true },
   { rota: 'configurar', texto: 'Configurar', dica: 'Turnos, turmas e padrão', icone: 'configurar', admin: true },
   { rota: 'ajuda', texto: 'Ajuda', dica: 'Como o sistema funciona', icone: 'ajuda', secundario: true },
 ];
@@ -94,9 +96,11 @@ async function menuConta() {
   const p = estado.sessao.perfil;
   const papel = p.papel === 'admin' ? 'Administrador — pode alterar tudo' : 'Leitura — pode consultar e imprimir';
   const acao = await escolherAcao(p.nome || p.email, [
+    { valor: 'manual', texto: 'Escala manual', dica: 'Montar à mão e imprimir', icone: 'editar' },
     { valor: 'ajuda', texto: 'Ajuda', dica: 'Como o sistema funciona', icone: 'ajuda' },
     { valor: 'sair', texto: modoDemo() ? 'Sair da demonstração' : 'Sair', dica: modoDemo() ? 'Apaga os dados de exemplo desta aba' : 'Encerrar a sessão neste aparelho', icone: 'sair', perigo: true },
   ], papel);
+  if (acao === 'manual') location.hash = '#/manual';
   if (acao === 'ajuda') location.hash = '#/ajuda';
   if (acao === 'sair') {
     if (modoDemo()) return sairDemo();

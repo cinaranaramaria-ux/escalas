@@ -330,6 +330,82 @@ await caso('folgas: calendário por pessoa com motivo, grade do mês, filtros e 
   await p.context().close();
 });
 
+await caso('escala manual: montar como planilha, salvar e imprimir trocando só a data', async () => {
+  const p = await novaPagina();
+  const dlg = p.getByRole('dialog');
+  await p.goto(`${BASE}/?demo#/manual`);
+  await p.getByRole('button', { name: 'Criar a primeira' }).click();
+  await dlg.getByLabel('Nome', { exact: true }).fill('Escala do RH');
+  await dlg.getByRole('button', { name: 'Criar' }).click();
+  // Começa pelo padrão sem tirar ninguém: Ana e Bruno no turno das 08:00.
+  await p.getByLabel('Entrada de Ana Souza').fill('12:36');
+  await p.getByLabel('Intervalo de Ana Souza').fill('16:00/17:00');
+  assert.equal(await p.getByLabel('Saída de Bruno Lima').inputValue(), '15:00', 'horário do padrão vira campo');
+  // Tirar do turno e mandar para as folgas com um botão.
+  await p.getByRole('button', { name: /^Tirar Bruno Lima/ }).click();
+  await p.getByText('Fora da folha (1):').waitFor();
+  await p.getByRole('button', { name: 'Colocar todos em Folgas' }).click();
+  await p.getByRole('region', { name: 'Folgas e ausências' }).getByText('Bruno Lima').waitFor();
+  assert.equal(await p.getByLabel('Entrada de Ana Souza').inputValue(), '12:36', 'não perde o que foi digitado');
+  // Turno novo com duas pessoas de uma vez, uma delas fora do cadastro.
+  await p.getByRole('button', { name: 'Novo turno' }).click();
+  await dlg.getByLabel('Entrada').fill('10:00');
+  await dlg.getByLabel('Saída').fill('18:20');
+  await dlg.getByRole('button', { name: 'Criar turno' }).click();
+  const novo = p.getByRole('region', { name: '10:00 – 18:20' });
+  await novo.getByRole('button', { name: 'Adicionar pessoas' }).click();
+  await dlg.getByLabel(/Carla Dias/).check();
+  await dlg.getByLabel('Ou digite um nome que não está no cadastro').fill('Maria Avulsa');
+  await dlg.getByRole('button', { name: 'Adicionar' }).click();
+  await p.screenshot({ path: 'tests/artifacts/manual-1280.png', fullPage: true });
+  assert.equal(await novo.locator('tbody tr').count(), 2);
+  // Salvar e recarregar.
+  await p.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await p.getByText('Tudo salvo.').waitFor();
+  await p.reload();
+  await p.getByLabel('Entrada de Maria Avulsa').waitFor();
+  assert.equal(await p.getByLabel('Entrada de Ana Souza').inputValue(), '12:36');
+  // Imprimir dois dias seguidos: só muda a data.
+  await p.evaluate(() => { window.print = () => { window.__vezes = (window.__vezes || 0) + 1; }; });
+  const imprimirEm = async (data) => {
+    await p.getByLabel('Data da impressão').fill(data);
+    await p.getByRole('button', { name: 'Imprimir', exact: true }).click();
+    await dlg.getByRole('button', { name: 'Imprimir' }).click();
+    return (await p.locator('#impressao').innerText()).toUpperCase();
+  };
+  const a = await imprimirEm('2026-12-21');
+  const b = await imprimirEm('2026-12-22');
+  assert.match(a, /21\/12\/2026 \(SEGUNDA-FEIRA\)/);
+  assert.match(b, /22\/12\/2026 \(TERÇA-FEIRA\)/);
+  assert.equal(a.replace('21/12/2026 (SEGUNDA-FEIRA)', ''), b.replace('22/12/2026 (TERÇA-FEIRA)', ''), 'o resto da folha é igual');
+  assert.match(a, /ANA SOUZA\s*12:36\s*16:00\/17:00\s*16:20/);
+  assert.match(a, /MARIA AVULSA\s*10:00/);
+  assert.match(a, /FOLGAS\s*BRUNO LIMA/);
+  assert.match(await imprimirEm('2026-12-25'), /FERIADO: NATAL/);
+  assert.equal(await p.evaluate(() => window.__vezes), 3);
+  await p.getByText('Tudo salvo.').waitFor();
+  // Não aparece em Quadros nem mexe nas escalas dos dias.
+  assert.equal(await p.evaluate(async () => (await window.__escalasDemo.listar('escalas')).length), 0);
+  // Celular: a tabela cabe na tela.
+  await p.setViewportSize({ width: 390, height: 860 });
+  await p.screenshot({ path: 'tests/artifacts/manual-390.png' });
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, 'sem rolagem horizontal no celular');
+  // Duplicar e copiar a escala de um dia (com as folgas dele).
+  await p.getByRole('button', { name: 'Opções desta escala' }).click();
+  await dlg.getByRole('button', { name: /Duplicar/ }).click();
+  await p.getByText('Escala do RH (cópia)').first().waitFor();
+  await p.getByRole('button', { name: 'Nova', exact: true }).click();
+  await dlg.getByLabel('Nome', { exact: true }).fill('Do dia');
+  await dlg.getByText('Copiar a escala de um dia').click();
+  await dlg.getByLabel('Dia que será copiado').fill(terca);
+  await dlg.getByRole('button', { name: 'Criar' }).click();
+  await p.locator('.subtitulo', { hasText: 'Do dia' }).waitFor();
+  assert.ok(await p.locator('.pessoa-folga').count() >= 1, 'traz as folgas do dia copiado');
+  await p.evaluate(() => { location.hash = '#/quadros'; });
+  await p.getByText('Nenhum quadro ainda').waitFor();
+  await p.context().close();
+});
+
 await caso('usuário de leitura só consulta: sem Configurar e sem edição', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/calendario`);
@@ -505,7 +581,7 @@ for (const largura of [360, 390, 768, 1280]) {
     await p.goto(`${BASE}/?demo`);
     await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
     await p.getByText(/Rascunho salvo às/).waitFor();
-    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/folgas', '#/folgas/grade', '#/quadros', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/domingo', '#/configurar/feriados', '#/ajuda']) {
+    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/folgas', '#/folgas/grade', '#/quadros', '#/manual', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/domingo', '#/configurar/feriados', '#/ajuda']) {
       await p.evaluate((r) => { location.hash = r; }, rota);
       await p.waitForTimeout(250);
       const excesso = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -3,6 +3,7 @@
 import { definirGuarda } from '../app.js';
 import { COLUNAS_QUADRO, TAMANHOS, imprimirQuadro, opcoesQuadroSalvas, salvarOpcoesQuadro } from '../impressao.js';
 import { hojeISO } from '../regras.js';
+import { ehEscalaManual } from '../manual.js';
 import { limparQuadro, moverNoQuadro, novoId, quadroDasTurmas, quadroVazio, semBloco } from '../quadro.js';
 import { ctx, estado, podeEditar } from '../store.js';
 import { aviso, botao, botaoIcone, campo, comoFunciona, confirmar, dialogo, escolherAcao, h, icone, limpar, mostrarErro, notificar, vazio } from '../ui.js';
@@ -40,7 +41,7 @@ export async function tela(raiz, [idParam]) {
   async function carregar() {
     limpar(corpo, h('p', { class: 'texto-2', role: 'status' }, 'Carregando quadros…'));
     try {
-      quadros = (await estado.api.listar('quadros')).sort((a, b) => (a.ordem - b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      quadros = (await estado.api.listar('quadros')).filter((q) => !ehEscalaManual(q)).sort((a, b) => (a.ordem - b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR'));
     } catch (e) {
       limpar(topo, h('h1', null, 'Quadros'));
       limpar(corpo, aviso('erro', 'Não foi possível carregar os quadros. ',
