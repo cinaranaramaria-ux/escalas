@@ -439,6 +439,44 @@ await caso('copiar a escala de um dia e colar em outro', async () => {
   await p.context().close();
 });
 
+await caso('regra do domingo: escolher a semana anterior muda as folgas previstas e pode ser desfeita', async () => {
+  const p = await novaPagina({ width: 390, height: 860 });
+  // Bruno (Turma B: quarta e sexta, mantém a sexta) folga no próximo domingo depois de hoje.
+  const domingo = somarDias(hoje, 7 - diaSemana(hoje));
+  const tipos = () => p.evaluate(async (dom) => {
+    const R = await import('./js/regras.js');
+    const { ctx } = await import('./js/store.js');
+    const c = ctx();
+    const bruno = c.colaboradores.find((x) => x.nome === 'Bruno Lima');
+    return [-4, -2, 0, 3, 5].map((n) => !R.situacao(bruno, R.somarDias(dom, n), c).disponivel);
+  }, domingo);
+  await p.goto(`${BASE}/?demo#/configurar/domingo`);
+  await p.getByText('Regra do próximo domingo:').waitFor();
+  assert.deepEqual(await tipos(), [true, true, true, false, true], 'vigente: desconta depois do domingo');
+  await p.getByLabel('Vale para os domingos a partir de').fill(domingo);
+  await p.getByLabel(/Semana anterior/).check();
+  await p.screenshot({ path: 'tests/artifacts/regra-domingo-390.png', fullPage: true });
+  await p.getByRole('button', { name: 'Salvar regra' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Salvar regra' }).click();
+  await p.getByRole('heading', { name: 'Mudanças cadastradas' }).waitFor();
+  assert.deepEqual(await tipos(), [false, true, true, true, true], 'anterior: desconta antes do domingo');
+  await p.reload();
+  await p.getByRole('heading', { name: 'Mudanças cadastradas' }).waitFor();
+  assert.deepEqual(await tipos(), [false, true, true, true, true], 'continua depois de recarregar');
+  // Salvar de novo na mesma data troca a regra, sem duplicar.
+  await p.getByLabel('Vale para os domingos a partir de').fill(domingo);
+  await p.getByLabel(/Semana posterior/).check();
+  await p.getByRole('button', { name: 'Salvar regra' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Salvar regra' }).click();
+  await p.locator('.titulo-item', { hasText: 'Semana posterior' }).waitFor();
+  assert.equal(await p.getByRole('button', { name: /Excluir mudança/ }).count(), 1);
+  await p.getByRole('button', { name: /Excluir mudança/ }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
+  await p.getByRole('heading', { name: 'Mudanças cadastradas' }).waitFor({ state: 'detached' });
+  assert.deepEqual(await tipos(), [true, true, true, false, true], 'sem mudanças, volta à vigente');
+  await p.context().close();
+});
+
 await caso('turno com horário diferente no domingo: cadastro e escala de domingo', async () => {
   const p = await novaPagina();
   await p.goto(`${BASE}/?demo#/configurar/turnos`);
@@ -467,7 +505,7 @@ for (const largura of [360, 390, 768, 1280]) {
     await p.goto(`${BASE}/?demo`);
     await p.getByRole('button', { name: 'Gerar a partir do padrão' }).click();
     await p.getByText(/Rascunho salvo às/).waitFor();
-    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/folgas', '#/folgas/grade', '#/quadros', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/feriados', '#/ajuda']) {
+    for (const rota of ['#/dia', '#/calendario', '#/equipe', '#/folgas', '#/folgas/grade', '#/quadros', '#/configurar/turnos', '#/configurar/padrao', '#/configurar/turmas', '#/configurar/domingo', '#/configurar/feriados', '#/ajuda']) {
       await p.evaluate((r) => { location.hash = r; }, rota);
       await p.waitForTimeout(250);
       const excesso = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

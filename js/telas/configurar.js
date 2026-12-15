@@ -1,8 +1,8 @@
 // Configurar: turnos, blocos, turmas 5×2, feriados, padrão da escala e usuários.
 import { definirGuarda } from '../app.js';
 import {
-  NOMES_DIAS, conteudoParaPadrao, dataBRCompleta, hojeISO, horarioTurno, listaDias, padraoParaConteudo, regraVigente,
-  horarioDomingo, rotuloTurno, versaoTurma,
+  NOMES_DIAS, SEMANAS_DOMINGO, conteudoParaPadrao, dataBR, dataBRCompleta, diaSemana, hojeISO, horarioTurno, listaDias, padraoParaConteudo, regraVigente,
+  horarioDomingo, rotuloTurno, semanaDescontada, semanaDoDomingo, somarDias, versaoTurma,
 } from '../regras.js';
 import { carregarTudo, ctx, estado, modoDemo } from '../store.js';
 import {
@@ -15,6 +15,7 @@ const SECOES = [
   { id: 'turnos', nome: 'Turnos' },
   { id: 'padrao', nome: 'Padrão da escala' },
   { id: 'turmas', nome: 'Turmas 5×2' },
+  { id: 'domingo', nome: 'Regra do domingo' },
   { id: 'grupos', nome: 'Blocos extras' },
   { id: 'feriados', nome: 'Feriados' },
   { id: 'usuarios', nome: 'Usuários' },
@@ -31,7 +32,7 @@ export async function tela(raiz, [secao = 'turnos']) {
       class: 'aba', href: `#/configurar/${s.id}`, 'aria-current': s.id === atual ? 'page' : null,
     }, s.nome))),
     conteudo);
-  await ({ turnos, padrao, turmas, grupos, feriados, usuarios })[atual](conteudo);
+  await ({ turnos, padrao, turmas, domingo, grupos, feriados, usuarios })[atual](conteudo);
 }
 
 const recarregar = async (fn) => { await carregarTudo(); fn(); };
@@ -159,7 +160,7 @@ function turmas(raiz) {
       h('ul', null,
         h('li', null, 'Cada turma tem dois dias de folga na semana. Ex.: Turma A folga terça e quinta; Turma B, quarta e sexta.'),
         h('li', null, 'Cada pessoa folga um domingo a cada 21 dias (trabalha dois, folga o terceiro). O domingo de referência fica na ficha da pessoa.'),
-        h('li', null, 'Na semana do domingo de folga, a pessoa mantém só um dos dias da turma (o "dia mantido"). Assim, continua com dois dias de folga.'),
+        h('li', null, 'O domingo de folga substitui um dos dias da turma: a pessoa mantém só o "dia mantido". Em qual semana isso acontece se escolhe em ', h('a', { href: '#/configurar/domingo' }, 'Regra do domingo'), '.'),
         h('li', null, 'Para colocar alguém numa turma, abra a ficha da pessoa em Equipe.'))),
     h('div', { class: 'linha', style: { justifyContent: 'flex-end' } }, botao('Nova turma', { tipo: 'primario', icone: 'mais', aoClicar: () => editar(null) })),
     estado.turmas.length ? h('div', { class: 'grade-2' }, estado.turmas.map((t) => {
@@ -169,7 +170,7 @@ function turmas(raiz) {
       return h('section', { class: 'cartao' },
         h('header', { class: 'cartao-topo' }, h('h2', null, t.nome), botaoIcone('editar', `Editar ${t.nome}`, () => editar(t), { class: 'pequeno' })),
         h('div', { class: 'cartao-corpo pilha' },
-          v ? h('p', null, `Folga ${listaDias(v.dias)}. Na semana do domingo de folga, mantém só ${NOMES_DIAS[v.dia_mantido]}. Domingo a cada ${v.intervalo_domingo} dias.`) : null,
+          v ? h('p', null, `Folga ${listaDias(v.dias)}. Na semana em que o domingo de folga conta, mantém só ${NOMES_DIAS[v.dia_mantido]}. Domingo a cada ${v.intervalo_domingo} dias.`) : null,
           futuras.map((f) => aviso('info', `A partir de ${dataBRCompleta(f.inicio)}: folga ${listaDias(f.dias)}.`)),
           h('p', { class: 'texto-2 texto-p' }, m.length ? `${m.length} ${m.length === 1 ? 'pessoa' : 'pessoas'}: ${m.map((c) => c.nome).join(', ')}` : 'Ninguém nesta turma ainda. Escolha a turma na ficha de cada pessoa.')));
     })) : vazio({ icone: 'equipe', titulo: 'Nenhuma turma', texto: 'Turmas são usadas para quem trabalha no regime 5×2. Se ninguém trabalha assim, pode ignorar esta seção.', acao: botao('Criar Turma A e Turma B', { tipo: 'primario', aoClicar: criarPadrao }) }));
@@ -201,7 +202,7 @@ function turmas(raiz) {
         campo('Nome', nome),
         h('div', { class: 'campo' }, h('span', { class: 'rotulo' }, 'Dois dias de folga na semana'), seletorDias(dias, (d) => { dias = d; desenharMantido(); }, { max: 2 })),
         h('div', { class: 'form-grade duas' },
-          campo('Dia mantido na semana do domingo de folga', mantido, 'O outro dia da turma vira dia de trabalho nessa semana.'),
+          campo('Dia mantido quando o domingo de folga conta na semana', mantido, 'O outro dia da turma vira dia de trabalho nessa semana.'),
           campo('Domingo de folga a cada (dias)', intervalo, '21 = trabalha dois domingos e folga o terceiro.')),
         t ? campo('As mudanças valem a partir de', inicio, 'Antes desta data, continuam valendo os dias anteriores.') : null),
       acoes: [
@@ -224,6 +225,72 @@ function turmas(raiz) {
         } },
       ].filter(Boolean),
     });
+  }
+  desenhar();
+}
+
+// ───────────── Regra do domingo ─────────────
+function domingo(raiz) {
+  const hoje = hojeISO();
+  const proximoDomingo = (d) => somarDias(d, (7 - diaSemana(d)) % 7);
+  const textoSemana = (dom, semana) => {
+    const { segunda, sabado } = semanaDescontada(dom, semana);
+    return `Quem folga no domingo ${dataBR(dom)} fica só com o dia mantido na semana de ${dataBR(segunda)} a ${dataBR(sabado)}.`;
+  };
+
+  const desenhar = () => {
+    if (estado.faltaMigracaoDomingo) {
+      limpar(raiz, aviso('alerta', 'Para mudar a regra do domingo, execute antes o arquivo 007_regra_domingo.sql no SQL Editor do Supabase e recarregue a página. Até lá, o domingo conta na semana vigente (a que começa nele).'));
+      return;
+    }
+    const proximo = proximoDomingo(hoje);
+    const atual = semanaDoDomingo(estado.regrasDomingo, proximo);
+    let escolhida = atual;
+    const inicio = h('input', { type: 'date', value: proximo, required: true, onchange: () => desenharOpcoes() });
+    const opcoes = h('div', { class: 'cartoes-opcao', style: { gridTemplateColumns: '1fr' }, role: 'radiogroup', 'aria-label': 'Semana em que o domingo conta' });
+    const desenharOpcoes = () => {
+      const dom = proximoDomingo(inicio.value || hoje);
+      limpar(opcoes, Object.entries(SEMANAS_DOMINGO).map(([id, s]) => h('label', { class: 'cartao-opcao' },
+        h('input', { type: 'radio', name: 'semana-domingo', value: id, checked: escolhida === id, onchange: () => { escolhida = id; } }),
+        h('span', null, h('strong', null, s.nome), h('small', null, `${s.dica} ${textoSemana(dom, id)}`)))));
+    };
+    desenharOpcoes();
+    const historico = [...estado.regrasDomingo].sort((a, b) => b.inicio.localeCompare(a.inicio));
+    limpar(raiz,
+      comoFunciona('domingo', 'O que é a regra do domingo',
+        h('p', null, 'Nas turmas 5×2, o domingo de folga substitui um dos dois dias da turma. Aqui você escolhe em qual semana essa troca acontece.'),
+        h('p', null, 'A mudança tem data de início: domingos antes dela seguem a regra antiga. Quem usa "Dias fixos" não é afetado.')),
+      h('section', { class: 'cartao' },
+        h('header', { class: 'cartao-topo' }, h('h2', null, 'Em qual semana o domingo conta?')),
+        h('div', { class: 'cartao-corpo pilha' },
+          h('p', null, 'Regra do próximo domingo: ', h('strong', null, SEMANAS_DOMINGO[atual].nome), '.'),
+          campo('Vale para os domingos a partir de', inicio, 'As datas de exemplo abaixo mudam conforme este campo.'),
+          opcoes,
+          aviso('info', 'Escalas já salvas não mudam sozinhas. Depois de salvar, use "Gerar mês" no Calendário e escolha "Refazer o mês inteiro" (isso apaga os ajustes manuais do mês).'),
+          h('div', { class: 'linha', style: { justifyContent: 'flex-end' } }, botao('Salvar regra', { tipo: 'primario', icone: 'ok', aoClicar: salvar })))),
+      historico.length ? h('section', { class: 'cartao' },
+        h('header', { class: 'cartao-topo' }, h('h2', null, 'Mudanças cadastradas')),
+        h('ul', { class: 'lista' }, historico.map((r) => h('li', { class: 'item-lista' },
+          h('span', { class: 'principal-item' },
+            h('span', { class: 'titulo-item' }, SEMANAS_DOMINGO[r.semana].nome),
+            h('span', { class: 'detalhe-item' }, `Domingos a partir de ${dataBRCompleta(r.inicio)}`)),
+          botaoIcone('lixo', `Excluir mudança de ${dataBRCompleta(r.inicio)}`, () => excluir(r), { class: 'pequeno' }))))) : null);
+
+    async function salvar() {
+      if (!inicio.value) { notificar('Informe a data de início.', { tipo: 'erro' }); return; }
+      const depois = estado.regrasDomingo.filter((r) => r.inicio > inicio.value);
+      const existe = estado.regrasDomingo.some((r) => r.inicio === inicio.value);
+      const texto = `${textoSemana(proximoDomingo(inicio.value), escolhida)}${depois.length ? ` Atenção: já existe outra mudança a partir de ${dataBRCompleta(depois.map((r) => r.inicio).sort()[0])}, que continua valendo.` : ''}`;
+      if (!(await confirmar({ titulo: `Usar "${SEMANAS_DOMINGO[escolhida].nome}"?`, texto, confirmar: 'Salvar regra' }))) return;
+      const ok = await tentar(() => (existe ? estado.api.atualizar('regras_domingo', inicio.value, { semana: escolhida })
+        : estado.api.inserir('regras_domingo', { inicio: inicio.value, semana: escolhida })), 'Não foi possível salvar', 'Regra do domingo salva.');
+      if (ok) await recarregar(desenhar);
+    }
+  };
+
+  async function excluir(r) {
+    if (!(await confirmar({ titulo: 'Excluir esta mudança?', texto: 'Os domingos desse período voltam a seguir a regra anterior a ela. Escalas já salvas não mudam.', confirmar: 'Excluir', perigo: true }))) return;
+    if (await tentar(() => estado.api.excluir('regras_domingo', r.inicio), 'Não foi possível excluir', 'Mudança excluída.')) await recarregar(desenhar);
   }
   desenhar();
 }

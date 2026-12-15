@@ -73,3 +73,8 @@
 - Ao tocar num dia: "Ver ficha" abre a ficha da pessoa; o administrador pode "Dar folga neste dia" ou "Escalar neste dia" (escolhendo o turno ou bloco). A mudança vale só para aquele dia: publica a escala do dia (gerada pelo padrão se ainda não existir) ou, se o dia já tem rascunho, vai para o rascunho.
 - Validação: 19 testes de regras e 17 casos de interface passaram (dados de demonstração).
 
+## 2026-12-15 — Regra do domingo configurável
+- Configurar → "Regra do domingo": escolhe se o domingo de folga substitui o dia da turma na semana anterior, vigente ou posterior, com data de início, datas de exemplo e lista de mudanças. Vale para todas as turmas 5×2; dias fixos não mudam.
+- O motivo da folga mantida agora diz qual domingo conta naquela semana. Ajuda acompanha a regra em vigor.
+- Migração `007_regra_domingo.sql`. Sem ela, o site funciona com a semana vigente e a tela avisa.
+- Validação: 21 testes de regras, 3 de quadros, 12 de migração e 18 casos de interface passaram (dados de demonstração). Migração 007 não executada em banco real.

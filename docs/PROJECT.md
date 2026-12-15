@@ -9,7 +9,7 @@
 
 ## Regras de negócio
 - Regra de folga por pessoa, com vigência: turma 5×2, dias fixos (com ciclo opcional) ou nenhuma.
-- Turma 5×2: dois dias de folga semanais (segunda a sábado); domingo de folga a cada 21 dias a partir do domingo de referência da pessoa; na semana (domingo a sábado) do domingo de folga, mantém só o "dia mantido" da turma. Alterações de turma têm data de início.
+- Turma 5×2: dois dias de folga semanais (segunda a sábado); domingo de folga a cada 21 dias a partir do domingo de referência da pessoa; o domingo de folga substitui um dos dias da turma, e a pessoa mantém só o "dia mantido". A semana (segunda a sábado) em que isso acontece é configurável com data de início: anterior, vigente (a que começa no domingo; valor sem configuração) ou posterior. Alterações de turma têm data de início.
 - Prioridade: cadastro desativado/contrato encerrado > férias > licença > atestado > folga extra > regra de folga.
 - Feriados destacam o dia e não dão folga geral. Folga extra pode compensar um feriado; a escala registra a compensação nas observações.
 - Gerar um dia copia o padrão e tira quem não está disponível, listando em "Folgas e ausências" com o motivo.

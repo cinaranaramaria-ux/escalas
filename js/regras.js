@@ -67,8 +67,45 @@ export function versaoTurma(turma, data) {
 // ───────────── Folgas ─────────────
 const domingoDeFolga = (base, domingo, intervalo) => modulo(diffDias(base, domingo), intervalo) === 0;
 
+// Em qual semana (segunda a sábado) o domingo de folga substitui um dos dias da turma.
+// "desloca" = dias entre o domingo que começa a semana descontada e o domingo de folga.
+export const SEMANAS_DOMINGO = {
+  anterior: { nome: 'Semana anterior', dica: 'Desconta nos dias antes do domingo.', desloca: -7 },
+  vigente: { nome: 'Semana vigente', dica: 'Desconta nos dias logo depois do domingo.', desloca: 0 },
+  posterior: { nome: 'Semana posterior', dica: 'Desconta só na outra semana depois do domingo.', desloca: 7 },
+};
+
+/** Regra que vale para um domingo: a de início mais recente até ele; sem nenhuma, "vigente". */
+export function semanaDoDomingo(regrasDomingo, domingo) {
+  let escolhida = null;
+  for (const r of regrasDomingo || []) {
+    if (r.inicio <= domingo && (!escolhida || r.inicio > escolhida.inicio)) escolhida = r;
+  }
+  return SEMANAS_DOMINGO[escolhida?.semana] ? escolhida.semana : 'vigente';
+}
+
+/** Segunda e sábado da semana que o domingo de folga desconta. */
+export function semanaDescontada(domingo, semana) {
+  const inicio = somarDias(domingo, SEMANAS_DOMINGO[semana].desloca);
+  return { segunda: somarDias(inicio, 1), sabado: somarDias(inicio, 6) };
+}
+
+/**
+ * Domingo de folga que desconta na semana da data, ou null.
+ * Quem decide é a regra que vale no domingo (não no dia): assim cada domingo de folga
+ * desconta de uma semana só, mesmo quando a regra muda.
+ */
+function domingoQueDesconta(base, data, intervalo, regrasDomingo) {
+  const inicioSemana = somarDias(data, -diaSemana(data));
+  for (const [semana, { desloca }] of Object.entries(SEMANAS_DOMINGO)) {
+    const domingo = somarDias(inicioSemana, -desloca);
+    if (domingoDeFolga(base, domingo, intervalo) && semanaDoDomingo(regrasDomingo, domingo) === semana) return domingo;
+  }
+  return null;
+}
+
 /** Folga prevista pela regra da pessoa na data, ou null se trabalha. */
-export function folgaPorRegra(regra, turmas, data) {
+export function folgaPorRegra(regra, turmas, data, regrasDomingo = []) {
   if (!regra) return null;
   const dia = diaSemana(data);
   if (regra.turma_id) {
@@ -81,9 +118,10 @@ export function folgaPorRegra(regra, turmas, data) {
         ? { tipo: 'folga', texto: `Domingo de folga — ciclo de ${intervalo} dias (${turma.nome})` }
         : null;
     }
-    if (domingoDeFolga(regra.ciclo_base, somarDias(data, -dia), intervalo)) {
+    const domingo = domingoQueDesconta(regra.ciclo_base, data, intervalo, regrasDomingo);
+    if (domingo) {
       return dia === v.dia_mantido
-        ? { tipo: 'folga', texto: `Folga da ${turma.nome}. Nesta semana a pessoa folgou no domingo, então mantém só a ${NOMES_DIAS[dia]}` }
+        ? { tipo: 'folga', texto: `Folga da ${turma.nome}. O domingo de folga ${dataBR(domingo)} conta nesta semana, então a pessoa mantém só a ${NOMES_DIAS[dia]}` }
         : null;
     }
     return v.dias.includes(dia)
@@ -137,7 +175,7 @@ export function situacao(colaborador, data, ctx) {
   }
   const af = afastamentoNaData(ctx.afastamentos || [], colaborador.id, data);
   if (af) return { disponivel: false, motivo: { tipo: af.tipo, texto: textoAfastamento(af, ctx.feriados || []) } };
-  const folga = folgaPorRegra(regraVigente(ctx.regras || [], colaborador.id, data), ctx.turmas || [], data);
+  const folga = folgaPorRegra(regraVigente(ctx.regras || [], colaborador.id, data), ctx.turmas || [], data, ctx.regrasDomingo || []);
   if (folga) return { disponivel: false, motivo: folga };
   return { disponivel: true, motivo: null };
 }

@@ -1,5 +1,6 @@
 // Ajuda: como o sistema funciona, glossário e perguntas frequentes.
-import { modoDemo, podeEditar } from '../store.js';
+import { dataBR, diaSemana, hojeISO, semanaDescontada, semanaDoDomingo, somarDias } from '../regras.js';
+import { estado, modoDemo, podeEditar } from '../store.js';
 import { botao, h, limpar, notificar } from '../ui.js';
 
 const PASSOS = [
@@ -14,7 +15,7 @@ const FAQ = [
   ['Qual a diferença entre rascunho e publicada?', 'O rascunho é salvo sozinho enquanto você edita, mas ainda não vale. A publicada é a versão oficial: é a que a equipe vê e a única que pode ser impressa. Editar uma escala publicada cria um rascunho; a versão publicada continua valendo até você publicar de novo.'],
   ['Por que alguém está de folga?', 'Na escala do dia, toque no nome dentro de "Folgas e ausências". O sistema mostra o motivo, por exemplo "Folga semanal da Turma A (terça e quinta)" ou "Férias (10/12 a 24/12)".'],
   ['Mudei a regra de alguém. As escalas antigas mudam?', 'Não. Escalas já publicadas ficam como estão. A nova regra vale a partir da data escolhida, para os dias gerados depois. Para refazer dias futuros, use "Gerar mês" e escolha refazer, ou ajuste os dias um a um.'],
-  ['Como funciona o domingo no 5×2?', 'Cada pessoa folga um domingo a cada 21 dias: trabalha dois e folga o terceiro. Na semana desse domingo, ela mantém só um dos dias da turma (o "dia mantido"), para continuar com duas folgas na semana.'],
+  ['Como funciona o domingo no 5×2?', 'Cada pessoa folga um domingo a cada 21 dias: trabalha dois e folga o terceiro. Esse domingo substitui um dos dias da turma, e ela mantém só o "dia mantido". O administrador escolhe em Configurar → Regra do domingo se isso vale na semana anterior, na vigente ou na posterior.'],
   ['Alguém pode aparecer em dois lugares no mesmo dia?', 'Não. Ao adicionar uma pessoa que já está em outro turno, o sistema pergunta se deve movê-la. Se mesmo assim houver repetição, aparece um aviso em vermelho e a publicação fica bloqueada até resolver.'],
   ['E se duas pessoas editarem o mesmo dia?', 'O sistema percebe e pergunta qual versão deve continuar. Nada é sobrescrito sem você escolher, e suas alterações ficam guardadas no aparelho por segurança.'],
   ['Fiquei sem internet enquanto editava.', 'As alterações ficam guardadas neste aparelho. Quando a conexão voltar, toque em "Tentar de novo" ou abra o dia novamente para recuperar.'],
@@ -33,6 +34,12 @@ const GLOSSARIO = [
 ];
 
 export async function tela(raiz) {
+  // O exemplo acompanha a regra do domingo em vigor.
+  const hoje = hojeISO();
+  const regra = semanaDoDomingo(estado.regrasDomingo, somarDias(hoje, (7 - diaSemana(hoje)) % 7));
+  const { segunda } = semanaDescontada('2026-12-06', regra);
+  const terca = dataBR(somarDias(segunda, 1));
+  const quinta = dataBR(somarDias(segunda, 3));
   limpar(raiz,
     h('div', { class: 'pagina-topo' }, h('div', null,
       h('h1', null, 'Como funciona'),
@@ -47,9 +54,9 @@ export async function tela(raiz) {
           h('p', null, 'Ana está na Turma A (folga terça e quinta) e o domingo de referência dela é 6/12.'),
           h('ul', null,
             h('li', null, 'Domingo 6/12: folga (domingo do ciclo). Ela volta a folgar no domingo 27/12, 21 dias depois.'),
-            h('li', null, 'Terça 8/12: trabalha, porque nesta semana já folgou no domingo e mantém só a quinta.'),
-            h('li', null, 'Quinta 10/12: folga (dia mantido).'),
-            h('li', null, 'Semana seguinte: folga terça 15/12 e quinta 17/12, e trabalha no domingo.')),
+            h('li', null, `Terça ${terca}: trabalha, porque o domingo 6/12 conta nessa semana e ela mantém só a quinta.`),
+            h('li', null, `Quinta ${quinta}: folga (dia mantido).`),
+            h('li', null, 'Nas outras semanas: folga terça e quinta.')),
           h('p', { class: 'texto-2' }, 'Ao gerar o mês, cada dia já sai com a Ana no lugar certo: no turno do padrão quando trabalha, em "Folgas" quando folga.'))),
       h('section', { class: 'cartao faq' },
         h('header', { class: 'cartao-topo' }, h('h2', null, 'Perguntas frequentes')),

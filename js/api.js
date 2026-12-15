@@ -29,7 +29,7 @@ const MENSAGENS = {
 export const erro = (codigo, detalhe) => new ApiErro(codigo, MENSAGENS[codigo] || 'Algo deu errado. Tente de novo.', detalhe);
 
 const CHAVE_SESSAO = 'escalas.sessao';
-const CHAVES_PRIMARIAS = { feriados: 'data', escalas: 'data', perfis: 'user_id', padrao: 'id' };
+const CHAVES_PRIMARIAS = { feriados: 'data', escalas: 'data', perfis: 'user_id', padrao: 'id', regras_domingo: 'inicio' };
 export const chavePrimaria = (tabela) => CHAVES_PRIMARIAS[tabela] || 'id';
 
 function traduzirErroPg(corpo, status) {
@@ -212,7 +212,7 @@ export function criarApiSupabase({ url, chave, fetch: f = globalThis.fetch.bind(
 }
 
 // ───────────────────────── Memória (demonstração) ─────────────────────────
-const TABELAS = ['perfis', 'colaboradores', 'turmas', 'regras_folga', 'afastamentos', 'feriados', 'turnos', 'grupos', 'padrao', 'escalas', 'quadros'];
+const TABELAS = ['perfis', 'colaboradores', 'turmas', 'regras_folga', 'afastamentos', 'feriados', 'turnos', 'grupos', 'padrao', 'escalas', 'quadros', 'regras_domingo'];
 
 export function criarApiMemoria({ dados, armazenamento = globalThis.sessionStorage, chave = 'escalas.demo' } = {}) {
   let db;

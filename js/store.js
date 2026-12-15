@@ -14,6 +14,8 @@ export const estado = {
   turnos: [],
   grupos: [],
   padrao: { turnos: {}, grupos: {} },
+  regrasDomingo: [],
+  faltaMigracaoDomingo: false, // a tabela da migração 007 ainda não existe no banco
   temEscalaPublicada: false,
 };
 
@@ -52,13 +54,21 @@ export const ctx = () => ({
   turnos: estado.turnos,
   grupos: estado.grupos,
   padrao: estado.padrao,
+  regrasDomingo: estado.regrasDomingo,
 });
 
 const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
 
+// Antes da migração 007 a tabela não existe: vale a semana vigente. Qualquer outro erro
+// interrompe o carregamento, para não gerar escalas com a regra errada.
+const listarRegrasDomingo = (api) => api.listar('regras_domingo', { ordem: 'inicio.asc' }).catch((e) => {
+  if (/could not find the table|relation .* does not exist/i.test(String(e?.detalhe || ''))) return null;
+  throw e;
+});
+
 export async function carregarTudo() {
   const api = estado.api;
-  const [colaboradores, regras, turmas, afastamentos, feriados, turnos, grupos, padrao, publicada] = await Promise.all([
+  const [colaboradores, regras, turmas, afastamentos, feriados, turnos, grupos, padrao, publicada, regrasDomingo] = await Promise.all([
     api.listar('colaboradores'),
     api.listar('regras_folga'),
     api.listar('turmas'),
@@ -68,6 +78,7 @@ export async function carregarTudo() {
     api.listar('grupos'),
     api.listar('padrao'),
     api.listar('escalas', { colunas: 'data', filtro: { publicada: { not: 'is.null' } }, limite: 1 }),
+    listarRegrasDomingo(api),
   ]);
   Object.assign(estado, {
     colaboradores: colaboradores.sort(porNome),
@@ -76,6 +87,8 @@ export async function carregarTudo() {
     grupos: grupos.sort((a, b) => a.ordem - b.ordem || porNome(a, b)),
     padrao: padrao[0]?.conteudo || { turnos: {}, grupos: {} },
     temEscalaPublicada: publicada.length > 0,
+    regrasDomingo: regrasDomingo || [],
+    faltaMigracaoDomingo: regrasDomingo === null,
   });
 }
 

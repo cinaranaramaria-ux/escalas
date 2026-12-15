@@ -298,3 +298,34 @@ test('horário da pessoa no padrão: turno, exceção própria e bloco', () => {
   assert.equal(R.horarioNoPadrao('eva', ctx).grupo, true);
   assert.equal(R.horarioNoPadrao('ninguem', ctx), null);
 });
+
+test('regra do domingo: desconta na semana anterior, vigente ou posterior', () => {
+  // Domingo de folga 22/11; Turma A folga terça e quinta e mantém a quinta.
+  const tercas = ['2026-11-17', '2026-11-24', '2026-12-01'];
+  const quintas = ['2026-11-19', '2026-11-26', '2026-12-03'];
+  const folgas = (dias, regras) => dias.map((d) => !!R.folgaPorRegra(regraTurma, [turmaA], d, regras));
+  for (const [semana, esperado] of Object.entries({ anterior: [false, true, true], vigente: [true, false, true], posterior: [true, true, false] })) {
+    const regras = [{ inicio: '2026-01-01', semana }];
+    assert.deepEqual(folgas(tercas, regras), esperado, semana);
+    assert.deepEqual(folgas(quintas, regras), [true, true, true], `${semana}: a quinta mantida continua`);
+    assert.ok(R.folgaPorRegra(regraTurma, [turmaA], '2026-11-22', regras), 'o domingo não muda');
+  }
+  assert.deepEqual(folgas(tercas, []), [true, false, true], 'sem configuração, vale a vigente');
+  assert.deepEqual(R.semanaDescontada('2026-11-22', 'anterior'), { segunda: '2026-11-16', sabado: '2026-11-21' });
+});
+
+test('regra do domingo: na troca de regra, cada domingo de folga desconta uma vez só', () => {
+  // Domingos de folga: 01/11, 22/11, 13/12, 03/01. Uma terça trabalhada por domingo, em qualquer troca.
+  const tercas = Array.from({ length: 12 }, (_, i) => R.somarDias('2026-10-27', i * 7));
+  for (const de of Object.keys(R.SEMANAS_DOMINGO)) {
+    for (const para of Object.keys(R.SEMANAS_DOMINGO)) {
+      for (const inicio of ['2026-11-22', '2026-11-23', '2026-11-29', '2026-12-13']) {
+        const regras = [{ inicio, semana: para }, { inicio: '2026-01-01', semana: de }];
+        const trabalhadas = tercas.filter((d) => !R.folgaPorRegra(regraTurma, [turmaA], d, regras)).length;
+        assert.equal(trabalhadas, 4, `${de} → ${para} em ${inicio}`);
+      }
+    }
+  }
+  const regras = [{ inicio: '2026-11-22', semana: 'anterior' }];
+  assert.ok(!R.folgaPorRegra(regraTurma, [turmaA], '2026-11-03', regras), 'domingo 01/11 segue a regra antiga');
+});

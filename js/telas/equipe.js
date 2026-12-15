@@ -31,7 +31,7 @@ export async function tela(raiz, [id]) {
           h('li', null, h('strong', null, 'Turma 5×2: '), 'a pessoa segue os dois dias de folga da turma e folga um domingo a cada 21 dias (trabalha dois, folga o terceiro).'),
           h('li', null, h('strong', null, 'Dias fixos: '), 'folga sempre nos mesmos dias da semana. Pode ter também um ciclo, ex.: um domingo a cada 14 dias.'),
           h('li', null, h('strong', null, 'Afastamentos: '), 'férias, licença, atestado e folga extra têm prioridade sobre a regra.')),
-        h('div', { class: 'exemplo' }, h('strong', null, 'Exemplo'), 'Turma A folga terça e quinta. Na semana em que a pessoa folga no domingo, ela mantém só a quinta. Assim continua com dois dias de folga na semana.')) : null,
+        h('div', { class: 'exemplo' }, h('strong', null, 'Exemplo'), 'Turma A folga terça e quinta. Na semana em que o domingo de folga conta, a pessoa mantém só a quinta. Assim continua com dois dias de folga na semana.')) : null,
       h('div', { class: 'linha' },
         h('div', { class: 'busca', style: { flex: '1', minWidth: '220px' } }, icone('busca'),
           h('input', { type: 'search', placeholder: 'Buscar por nome ou função', 'aria-label': 'Buscar na equipe', oninput: (e) => { termo = normalizar(e.target.value); desenhar(); } })),

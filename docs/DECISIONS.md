@@ -36,3 +36,8 @@
 - Data: 2026-12-05. Situação: adotada (pedido do usuário: a usuária prefere a folha antiga).
 - Decisão: manter o modelo novo e acrescentar o Clássico, idêntico à folha antiga; escolha no diálogo de imprimir, lembrada por aparelho.
 - Alternativas: só o modelo antigo (perderia a opção enxuta); configuração global no banco (exigiria tabela nova para uma preferência pessoal).
+
+## D008 — Semana em que o domingo de folga conta é configurável
+- Data: 2026-12-15. Situação: adotada (mudança de regra pedida pelo usuário).
+- Decisão: regra geral para todas as turmas, com data de início, na tabela `regras_domingo`. Quem decide é a regra vigente no domingo, não no dia da semana: cada domingo de folga desconta de uma semana só, mesmo na troca de regra.
+- Alternativas: guardar em cada versão de turma (obrigaria a editar todas a cada mudança); opção única sem data (mudaria as previsões do passado).
