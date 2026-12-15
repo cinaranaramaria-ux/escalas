@@ -588,9 +588,8 @@ button.lt-dia:hover, button.lt-dia:focus-visible { outline: 2px solid var(--prim
   .tabela-grupo.tabela-manual td:nth-child(5):not(:first-child):not(.acoes-linha) { grid-column: 1 / 3; }
   .tabela-grupo.tabela-manual td.acoes-linha { grid-column: 3; grid-row: 3; width: auto; justify-self: end; }
   .tabela-grupo.tabela-manual td.vazio-bloco { grid-column: 1 / -1; }
-  .barra-manual .estado-salvo { flex: 1 1 0; min-width: 0; }
+  .barra-manual .estado-salvo { flex: 1 1 55%; min-width: 0; }
   .barra-manual .btn { flex: 0 0 auto; }
   .barra-manual .btn-primario { flex: 1; }
-  .barra-manual::before { content: none; }
   .manual-data .btn-icone { display: none; }
 }
